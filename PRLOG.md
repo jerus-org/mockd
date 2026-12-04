@@ -15,6 +15,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - refactor-replace chrono with jiff internally(pr [#824])
 - docs-add CLAUDE.md with agent rules(pr [#823])
+- chore-bump toolkit to 8.1.1(pr [#827])
 
 ### Fixed
 
@@ -1039,6 +1040,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 [#824]: https://github.com/jerus-org/mockd/pull/824
 [#823]: https://github.com/jerus-org/mockd/pull/823
 [#825]: https://github.com/jerus-org/mockd/pull/825
+[#827]: https://github.com/jerus-org/mockd/pull/827
 [Unreleased]: https://github.com/jerus-org/mockd/compare/v0.5.4...HEAD
 [0.5.4]: https://github.com/jerus-org/mockd/compare/v0.5.3...v0.5.4
 [0.5.3]: https://github.com/jerus-org/mockd/compare/v0.5.2...v0.5.3
