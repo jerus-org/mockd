@@ -70,6 +70,13 @@
 //! * vehicle
 //! * words
 //!
+//! # Upgrading: dates now use jiff
+//!
+//! [`datetime::date`] and [`datetime::date_range`] return `jiff::Timestamp`
+//! (re-exported as `datetime::Timestamp`) instead of `chrono::DateTime<Utc>`,
+//! and mockd no longer depends on `chrono`. See the `datetime` module
+//! documentation for the equivalent calls and the other differences.
+//!
 
 #[cfg(feature = "address")]
 pub mod address;

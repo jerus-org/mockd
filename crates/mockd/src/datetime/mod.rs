@@ -24,6 +24,38 @@
 //!     let data = datetime::date(); // date: 1979-01-06T23:03:10.918301212Z
 //! ```
 //!
+//! # Upgrading from chrono
+//!
+//! [`date`] and [`date_range`] return [`Timestamp`] (`jiff::Timestamp`) instead
+//! of `chrono::DateTime<Utc>`, and mockd no longer depends on `chrono`. The
+//! chrono calls map as follows:
+//!
+//! | chrono | jiff |
+//! |---|---|
+//! | `date.to_rfc3339()` | `date.to_string()` |
+//! | `date.timestamp()` | `date.as_second()` |
+//! | `date.timestamp_subsec_nanos()` | `date.subsec_nanosecond()` |
+//! | `date.year()` | `jiff::tz::TimeZone::UTC.to_datetime(date).year()` |
+//!
+//! ```rust
+//! use mockd::datetime;
+//!
+//! let date = datetime::date();
+//! let text = date.to_string(); // RFC 3339, e.g. 1979-01-06T23:03:10.918301212Z
+//! let secs = date.as_second(); // chrono: date.timestamp()
+//! let nanos = date.subsec_nanosecond(); // chrono: date.timestamp_subsec_nanos()
+//! let year = jiff::tz::TimeZone::UTC.to_datetime(date).year(); // chrono: date.year()
+//!
+//! assert!(text.ends_with('Z') && year >= 1970);
+//! assert!(secs >= 0 && (0..1_000_000_000).contains(&nanos));
+//! ```
+//!
+//! `Display` prints RFC 3339 instead of `1979-01-06 23:03:10.918301212 UTC`. The
+//! `min` and `max` arguments of [`date_range`] are still RFC 3339 strings, now
+//! parsed by jiff, which also accepts a few forms chrono rejected. Ranges that
+//! end before 1970 now return dates inside the range. Add `jiff` to your own
+//! dependencies only if you need more than the re-exported [`Timestamp`].
+//!
 //! # Feature
 //!
 //! Requires the "datetime" feature.
