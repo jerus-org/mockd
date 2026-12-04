@@ -20,9 +20,41 @@
 //!     let data = datetime::timezone_offset(); // timezone_offset: 13
 //!     let data = datetime::date_range(
 //!                 "2005-04-23T19:30:12Z".to_string(),
-//!                 "2019-10-02T19:30:12Z".to_string()); // date_range: 1979-01-06 23:03:10.918301212 UTC
-//!     let data = datetime::date(); // date: 1979-01-06 23:03:10.918301212 UTC
+//!                 "2019-10-02T19:30:12Z".to_string()); // date_range: 1979-01-06T23:03:10.918301212Z
+//!     let data = datetime::date(); // date: 1979-01-06T23:03:10.918301212Z
 //! ```
+//!
+//! # Upgrading from chrono
+//!
+//! [`date`] and [`date_range`] return [`Timestamp`] (`jiff::Timestamp`) instead
+//! of `chrono::DateTime<Utc>`, and mockd no longer depends on `chrono`. The
+//! chrono calls map as follows:
+//!
+//! | chrono | jiff |
+//! |---|---|
+//! | `date.to_rfc3339()` | `date.to_string()` |
+//! | `date.timestamp()` | `date.as_second()` |
+//! | `date.timestamp_subsec_nanos()` | `date.subsec_nanosecond()` |
+//! | `date.year()` | `jiff::tz::TimeZone::UTC.to_datetime(date).year()` |
+//!
+//! ```rust
+//! use mockd::datetime;
+//!
+//! let date = datetime::date();
+//! let text = date.to_string(); // RFC 3339, e.g. 1979-01-06T23:03:10.918301212Z
+//! let secs = date.as_second(); // chrono: date.timestamp()
+//! let nanos = date.subsec_nanosecond(); // chrono: date.timestamp_subsec_nanos()
+//! let year = jiff::tz::TimeZone::UTC.to_datetime(date).year(); // chrono: date.year()
+//!
+//! assert!(text.ends_with('Z') && year >= 1970);
+//! assert!(secs >= 0 && (0..1_000_000_000).contains(&nanos));
+//! ```
+//!
+//! `Display` prints RFC 3339 instead of `1979-01-06 23:03:10.918301212 UTC`. The
+//! `min` and `max` arguments of [`date_range`] are still RFC 3339 strings, now
+//! parsed by jiff, which also accepts a few forms chrono rejected. Ranges that
+//! end before 1970 now return dates inside the range. Add `jiff` to your own
+//! dependencies only if you need more than the re-exported [`Timestamp`].
 //!
 //! # Feature
 //!
@@ -30,7 +62,10 @@
 //!
 
 use crate::misc;
-use chrono::{DateTime, Utc};
+/// The instant type returned by [`date`] and [`date_range`], re-exported from
+/// `jiff` so callers need no matching dependency. A `jiff` major version bump
+/// is a breaking change for this crate.
+pub use jiff::Timestamp;
 
 pub(crate) mod data;
 
@@ -314,28 +349,27 @@ pub fn timezone_offset() -> String {
 ///
 /// Requires the "datetime" feature.
 ///
-pub fn date_range(min: String, max: String) -> DateTime<Utc> {
-    // RFC3339
-    let min_nano = DateTime::parse_from_rfc3339(&min)
-        .unwrap()
-        .timestamp_nanos_opt()
-        .unwrap_or(std::primitive::i64::MIN);
+pub fn date_range(min: String, max: String) -> Timestamp {
+    sample_between(min.parse().unwrap(), max.parse().unwrap())
+}
 
-    let max_nano = DateTime::parse_from_rfc3339(&max)
-        .unwrap()
-        .timestamp_nanos_opt()
-        .unwrap_or(std::primitive::i64::MAX);
-    let ns = misc::random(min_nano, max_nano - 10_000_000_000);
-    let secs = ns / 1_000_000_000;
-    let mut nsecs = (ns - (secs * 1_000_000_000)) as u32;
+/// A random instant from `min` up to ten seconds before `max`.
+fn sample_between(min: Timestamp, max: Timestamp) -> Timestamp {
+    let (lo, hi) = range_bounds(min, max);
+    Timestamp::from_nanosecond(i128::from(misc::random(lo, hi))).unwrap()
+}
 
-    // This case will cause the `DateTime::from_timestamp` function to panic.
-    // So we just roll it back to the maximum allowed value.
-    if nsecs >= 2_000_000_000 {
-        nsecs = 1_999_999_999;
-    }
+/// Inclusive nanosecond bounds sampled by `date_range`; the upper bound stops
+/// ten seconds short of `max`.
+fn range_bounds(min: Timestamp, max: Timestamp) -> (i64, i64) {
+    let min_nano = clamped_nanos(min, i64::MIN);
+    let max_nano = clamped_nanos(max, i64::MAX);
+    (min_nano, max_nano - 10_000_000_000)
+}
 
-    DateTime::from_timestamp(secs, nsecs).unwrap()
+/// Nanoseconds since the epoch, or `fallback` when outside the `i64` range.
+fn clamped_nanos(ts: Timestamp, fallback: i64) -> i64 {
+    i64::try_from(ts.as_nanosecond()).unwrap_or(fallback)
 }
 
 /// Generate a random date.
@@ -352,10 +386,10 @@ pub fn date_range(min: String, max: String) -> DateTime<Utc> {
 ///
 /// Requires the "datetime" feature.
 ///
-pub fn date() -> DateTime<Utc> {
-    date_range(
-        "1970-01-01T16:39:57-08:00".to_string(),
-        Utc::now().to_rfc3339(),
+pub fn date() -> Timestamp {
+    sample_between(
+        "1970-01-01T16:39:57-08:00".parse().unwrap(),
+        Timestamp::now(),
     )
 }
 
@@ -395,10 +429,107 @@ mod tests {
         exec_mes("datetime::timezone_offset", datetime::timezone_offset);
     }
 
+    const MIN: i64 = 1_114_284_612; // 2005-04-23T19:30:12Z
+    const MAX: i64 = 1_570_908_612; // 2019-10-12T19:30:12Z
+    const MARGIN: i64 = 10; // date_range stops this many seconds short of max
+
+    fn secs(ts: datetime::Timestamp) -> i64 {
+        ts.as_second()
+    }
+
+    fn bounds(min: &str, max: &str) -> (i64, i64) {
+        super::range_bounds(min.parse().unwrap(), max.parse().unwrap())
+    }
+
     #[test]
     fn date() {
         let data1 = datetime::date();
         let data2 = datetime::date();
         assert_ne!(data1, data2);
+    }
+
+    #[test]
+    fn range_bounds_stop_ten_seconds_short_of_max() {
+        let (lo, hi) = bounds("2005-04-23T19:30:12Z", "2019-10-12T19:30:12Z");
+        assert_eq!(lo, MIN * 1_000_000_000);
+        assert_eq!(hi, (MAX - MARGIN) * 1_000_000_000);
+    }
+
+    #[test]
+    fn range_bounds_clamp_outside_the_i64_nanosecond_range() {
+        // Year 1500 and year 3000 do not fit in i64 nanoseconds.
+        let (lo, hi) = bounds("1500-01-01T00:00:00Z", "3000-01-01T00:00:00Z");
+        assert_eq!(lo, i64::MIN);
+        assert_eq!(hi, i64::MAX - 10_000_000_000);
+    }
+
+    #[test]
+    fn range_bounds_accept_offsets_and_fractional_seconds() {
+        let z = bounds("2005-04-23T19:30:12Z", "2019-10-12T19:30:12Z");
+        assert_eq!(
+            z,
+            bounds("2005-04-23T11:30:12-08:00", "2019-10-12T19:30:12.000Z")
+        );
+        let frac = bounds("2005-04-23T19:30:12.5Z", "2019-10-12T19:30:12Z");
+        assert_eq!(frac.0, z.0 + 500_000_000);
+    }
+
+    #[test]
+    fn date_range_is_within_bounds() {
+        for _ in 0..200 {
+            let d = datetime::date_range(
+                "2005-04-23T19:30:12Z".to_string(),
+                "2019-10-12T19:30:12Z".to_string(),
+            );
+            assert!((MIN..MAX - MARGIN).contains(&secs(d)), "{d}");
+        }
+    }
+
+    #[test]
+    fn date_range_honours_offsets() {
+        // 2005-04-23T11:30:12-08:00 is 2005-04-23T19:30:12Z.
+        for _ in 0..50 {
+            let d = datetime::date_range(
+                "2005-04-23T11:30:12-08:00".to_string(),
+                "2019-10-12T19:30:12Z".to_string(),
+            );
+            assert!((MIN..MAX - MARGIN).contains(&secs(d)), "{d}");
+        }
+    }
+
+    #[test]
+    fn date_range_before_the_epoch() {
+        // 1960-01-01T00:00:00Z .. 1969-12-31T00:00:00Z
+        for _ in 0..200 {
+            let d = datetime::date_range(
+                "1960-01-01T00:00:00Z".to_string(),
+                "1969-12-31T00:00:00Z".to_string(),
+            );
+            assert!((-315_619_200..-86_400 - MARGIN).contains(&secs(d)), "{d}");
+        }
+    }
+
+    #[test]
+    fn date_is_between_1970_and_now() {
+        // 1970-01-01T16:39:57-08:00 is 1970-01-02T00:39:57Z.
+        let start = 88_797;
+        for _ in 0..200 {
+            let before = datetime::Timestamp::now().as_second();
+            let d = datetime::date();
+            let after = datetime::Timestamp::now().as_second();
+            assert!(secs(d) >= start && secs(d) <= after, "{d} {before}");
+        }
+    }
+
+    #[test]
+    fn date_displays_as_rfc3339_utc() {
+        let s = datetime::date().to_string();
+        assert!(s.ends_with('Z') && s.contains('T'), "{s}");
+    }
+
+    #[test]
+    #[should_panic(expected = "failed to parse")]
+    fn date_range_rejects_invalid_input() {
+        let _ = datetime::date_range("not a date".to_string(), "2019-10-12T19:30:12Z".to_string());
     }
 }

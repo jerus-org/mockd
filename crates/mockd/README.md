@@ -77,4 +77,27 @@ Mockd provides mock data in the following categories:
 
 Each category is enabled by a feature of the same name. All features can be enabled using the feature "all".
 
+## Upgrading: dates now use jiff, not chrono
+
+`mockd::datetime::date()` and `mockd::datetime::date_range()` used to return
+`chrono::DateTime<Utc>`. They now return `jiff::Timestamp`, which is re-exported
+as `mockd::datetime::Timestamp`, and mockd no longer depends on `chrono`
+(which is unmaintained, RUSTSEC-2026-0543). This is a breaking change for code
+that uses the returned value.
+
+| Before (`chrono::DateTime<Utc>`) | After (`jiff::Timestamp`) |
+|---|---|
+| `date.to_rfc3339()` | `date.to_string()` |
+| `date.timestamp()` | `date.as_second()` |
+| `date.timestamp_subsec_nanos()` | `date.subsec_nanosecond()` |
+| `date.year()` (and other calendar fields) | `jiff::tz::TimeZone::UTC.to_datetime(date).year()` |
+
+- `Display` prints RFC 3339 (`1979-01-06T23:03:10.918301212Z`), not
+  `1979-01-06 23:03:10.918301212 UTC`.
+- The `min` and `max` arguments of `date_range` are still RFC 3339 strings, now
+  parsed by jiff, which also accepts a few forms chrono rejected.
+- Add `jiff` to your own dependencies only if you need more than the
+  re-exported `Timestamp`, for example calendar fields or time zones.
+- Ranges that end before 1970 now return dates inside the range.
+
 Full documentation is available at [docs.rs](https://docs.rs/mockd)

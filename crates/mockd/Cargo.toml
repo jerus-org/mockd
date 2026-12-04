@@ -51,7 +51,7 @@ company = ["misc", "image", "job", "name"]
 colour = ["misc"]
 contact = ["misc", "company", "image", "internet", "job"]
 currency = ["misc", "dep:libmath"]
-datetime = ["misc", "clock", "dep:chrono"]
+datetime = ["misc", "clock"]
 file = ["misc"]
 generator = ["misc", "company", "hacker", "image", "job", "person"]
 hacker = ["misc", "company", "generator", "image", "job", "contact"]
@@ -76,7 +76,6 @@ words = ["misc", "company", "hipster", "image", "job", "name"]
 
 [dependencies]
 libmath = { workspace = true, optional = true }
-chrono = { workspace = true, optional = true }
 jiff = { workspace = true, optional = true }
 uuid = { workspace = true, optional = true }
 simplerand = { workspace = true, optional = true }
