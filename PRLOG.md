@@ -24,6 +24,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - deps: lock file maintenance(pr [#817])
 - deps: update rust crate rand to 0.10.4(pr [#818])
 - deps: update rust crate uuid to 1.29.3(pr [#819])
+- deps: lock file maintenance(pr [#820])
 
 ## [0.5.4] - 2026-11-01
 
@@ -1043,6 +1044,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 [#825]: https://github.com/jerus-org/mockd/pull/825
 [#827]: https://github.com/jerus-org/mockd/pull/827
 [#828]: https://github.com/jerus-org/mockd/pull/828
+[#820]: https://github.com/jerus-org/mockd/pull/820
 [Unreleased]: https://github.com/jerus-org/mockd/compare/v0.5.4...HEAD
 [0.5.4]: https://github.com/jerus-org/mockd/compare/v0.5.3...v0.5.4
 [0.5.3]: https://github.com/jerus-org/mockd/compare/v0.5.2...v0.5.3
