@@ -37,6 +37,9 @@ crates.io as `mockd`.
     the `misc` feature, which most features pull in.
   - `src/testify/`: test helper `exec_mes`; outputs are random, so tests assert
     shape, not values.
+- `pcu.toml`: the `verify-signatures` policy. It is read from `main`, never from the
+  branch under review. Only GitHub App bot addresses go in its allow list; people
+  are trusted by being collaborators with write access.
 - `deny.toml`: licence, ban and advisory policy.
 - Generated or derived, never edit by hand: `Cargo.lock`, `PRLOG.md` (pcu),
   `crates/mockd/CHANGELOG.md` (gen-changelog, run by `release-hook.sh`).
@@ -82,7 +85,7 @@ a feature's dependencies, run `cargo check -p mockd --no-default-features
 
 - CircleCI only (`.circleci/config.yml`), toolkit orb `jerus-org/circleci-toolkit`
   (Renovate bumps it). `.github/` holds `CODEOWNERS` only.
-- Pull-request jobs: signature verification, required and optional builds,
+- Pull-request jobs: signature verification (reads `pcu.toml` from `main`), required and optional builds,
   common tests, idiomatic Rust (fmt/clippy), doc build, per-feature builds,
   security audit. `main` adds SonarCloud and coverage.
 - Release: `cargo release` from `main` (`release.toml`; signed commit and tag
