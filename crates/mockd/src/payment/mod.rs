@@ -19,7 +19,6 @@
 //!
 
 use crate::misc;
-use chrono::{Datelike, Utc};
 
 mod data;
 
@@ -138,7 +137,7 @@ fn credit_card_luhn_number() -> String {
 /// Requires the "payment" feature.
 ///
 pub fn credit_card_exp() -> String {
-    let current_year = Utc::now().year() - 2000;
+    let current_year = misc::current_year() - 2000;
     let month = misc::random(1_i8, 12_i8);
     if month < 10 {
         format!(
@@ -177,6 +176,19 @@ pub fn credit_card_cvv() -> String {
 mod tests {
     use crate::payment;
     use crate::testify::exec_mes;
+
+    #[test]
+    fn credit_card_exp_year_is_one_to_ten_years_ahead() {
+        for _ in 0..200 {
+            let before = crate::misc::current_year() % 100;
+            let exp = payment::credit_card_exp();
+            let after = crate::misc::current_year() % 100;
+            let yy: i32 = exp.split('/').nth(1).unwrap().parse().unwrap();
+            // Allow for a century or New Year rollover between the reads.
+            let ok = (before + 1..=after + 10).contains(&yy);
+            assert!(ok, "{exp} (current {before}..{after})");
+        }
+    }
 
     #[test]
     fn credit_card_type() {

@@ -101,9 +101,62 @@ pub(crate) fn random_char_from_string(s: &[u8]) -> char {
     s[n as usize] as char
 }
 
+/// Calendar year (UTC) of a timestamp.
+#[cfg(feature = "clock")]
+pub(crate) fn year_of(ts: jiff::Timestamp) -> i32 {
+    jiff::tz::TimeZone::UTC.to_datetime(ts).year().into()
+}
+
+/// Current calendar year (UTC).
+#[cfg(feature = "clock")]
+pub(crate) fn current_year() -> i32 {
+    year_of(jiff::Timestamp::now())
+}
+
 #[cfg(test)]
 mod tests {
     use crate::misc;
+
+    #[cfg(feature = "clock")]
+    fn ts(secs: i64) -> jiff::Timestamp {
+        jiff::Timestamp::from_second(secs).unwrap()
+    }
+
+    #[cfg(feature = "clock")]
+    #[test]
+    fn year_of_epoch_boundaries() {
+        assert_eq!(misc::year_of(ts(0)), 1970);
+        assert_eq!(misc::year_of(ts(-1)), 1969);
+        assert_eq!(misc::year_of(ts(946_684_799)), 1999); // 1999-12-31T23:59:59Z
+        assert_eq!(misc::year_of(ts(946_684_800)), 2000); // 2000-01-01T00:00:00Z
+        assert_eq!(misc::year_of(ts(951_782_400)), 2000); // 2000-02-29 (leap day)
+        assert_eq!(misc::year_of(ts(1_000_000_000)), 2001);
+        assert_eq!(misc::year_of(ts(4_102_444_799)), 2099); // 2099-12-31T23:59:59Z
+    }
+
+    #[cfg(feature = "clock")]
+    #[test]
+    fn current_year_matches_system_clock() {
+        // Independent oracle: civil-from-days over std's clock.
+        let secs = std::time::SystemTime::now()
+            .duration_since(std::time::UNIX_EPOCH)
+            .unwrap()
+            .as_secs() as i64;
+        let z = secs.div_euclid(86_400) + 719_468;
+        let era = z.div_euclid(146_097);
+        let doe = z.rem_euclid(146_097);
+        let yoe = (doe - doe / 1460 + doe / 36_524 - doe / 146_096) / 365;
+        let doy = doe - (365 * yoe + yoe / 4 - yoe / 100);
+        let mp = (5 * doy + 2) / 153;
+        let m = if mp < 10 { mp + 3 } else { mp - 9 };
+        let expected = (yoe + era * 400 + i64::from(m <= 2)) as i32;
+        // The clock is read after the oracle, so a New Year rollover can add one.
+        let got = misc::current_year();
+        assert!(
+            got == expected || got == expected + 1,
+            "{got} vs {expected}"
+        );
+    }
 
     #[allow(dead_code)]
     pub static STREET_NAME: &[&str] = &[

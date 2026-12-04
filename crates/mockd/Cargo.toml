@@ -51,7 +51,7 @@ company = ["misc", "image", "job", "name"]
 colour = ["misc"]
 contact = ["misc", "company", "image", "internet", "job"]
 currency = ["misc", "dep:libmath"]
-datetime = ["misc", "dep:chrono"]
+datetime = ["misc", "clock", "dep:chrono"]
 file = ["misc"]
 generator = ["misc", "company", "hacker", "image", "job", "person"]
 hacker = ["misc", "company", "generator", "image", "job", "contact"]
@@ -62,20 +62,22 @@ job = ["misc", "company", "image"]
 language = ["misc"]
 log-level = ["misc"]
 misc = ["dep:simplerand"]
+clock = ["dep:jiff"]
 name = ["misc", "company", "image", "job", "person"]
 password = ["misc"]
-payment = ["misc", "dep:chrono"]
+payment = ["misc", "clock"]
 person = ["misc", "company", "image", "job", "payment", "contact", "address"]
 random-bool = ["misc"]
 status-code = ["misc"]
-unique = ["misc", "dep:chrono", "dep:uuid"]
+unique = ["misc", "dep:uuid"]
 user-agent = ["misc", "datetime"]
-vehicle = ["misc", "dep:chrono"]
+vehicle = ["misc", "clock"]
 words = ["misc", "company", "hipster", "image", "job", "name"]
 
 [dependencies]
 libmath = { workspace = true, optional = true }
 chrono = { workspace = true, optional = true }
+jiff = { workspace = true, optional = true }
 uuid = { workspace = true, optional = true }
 simplerand = { workspace = true, optional = true }
 

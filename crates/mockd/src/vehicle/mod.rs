@@ -20,7 +20,6 @@
 //!
 
 use crate::misc;
-use chrono::{Datelike, Utc};
 
 pub(crate) mod data;
 
@@ -69,7 +68,7 @@ pub fn info() -> Info {
         transmission_gear: transmission_gear(),
         brand: car_maker(),
         model: car_model(),
-        year: misc::random::<i32>(0, Utc::now().year()),
+        year: misc::random::<i32>(0, misc::current_year()),
     }
 }
 
@@ -167,6 +166,14 @@ pub fn car_model() -> String {
 mod tests {
     use crate::testify::exec_mes;
     use crate::vehicle;
+
+    #[test]
+    fn info_year_is_within_bounds() {
+        for _ in 0..200 {
+            let year = vehicle::info().year;
+            assert!((0..=crate::misc::current_year()).contains(&year), "{year}");
+        }
+    }
 
     #[test]
     fn vehicle_type() {
