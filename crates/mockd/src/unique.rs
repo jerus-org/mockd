@@ -15,7 +15,7 @@
 //! Requires the "unique" feature.
 //!
 
-use chrono::{Timelike, Utc};
+use std::time::{Duration, SystemTime, UNIX_EPOCH};
 use uuid::{ContextV1, Timestamp, Uuid};
 
 /// Generate a v1 uuid.
@@ -34,13 +34,20 @@ use uuid::{ContextV1, Timestamp, Uuid};
 ///
 pub fn uuid_v1() -> String {
     let context = ContextV1::new(42);
-    let ts = Timestamp::from_unix(
-        context,
-        Utc::now().second() as u64,
-        Utc::now().timestamp_subsec_nanos(),
+    // A clock set before 1970 deliberately falls back to zero.
+    let (secs, nanos) = v1_clock_parts(
+        SystemTime::now()
+            .duration_since(UNIX_EPOCH)
+            .unwrap_or_default(),
     );
+    let ts = Timestamp::from_unix(context, secs, nanos);
     let uuid = Uuid::new_v1(ts, &[1, 2, 3, 4, 5, 6]);
     uuid.to_string()
+}
+
+/// Second-of-minute and sub-second nanoseconds used to seed a v1 uuid.
+fn v1_clock_parts(since_epoch: Duration) -> (u64, u32) {
+    (since_epoch.as_secs() % 60, since_epoch.subsec_nanos())
 }
 
 /// Generate a v4 uuid.
@@ -65,6 +72,16 @@ pub fn uuid_v4() -> String {
 mod tests {
     use crate::testify::exec_mes;
     use crate::unique;
+    use std::time::Duration;
+
+    #[test]
+    fn v1_clock_parts_is_second_of_minute_and_subsec_nanos() {
+        let p = super::v1_clock_parts;
+        assert_eq!(p(Duration::new(0, 0)), (0, 0));
+        assert_eq!(p(Duration::new(59, 999_999_999)), (59, 999_999_999));
+        assert_eq!(p(Duration::new(60, 5)), (0, 5));
+        assert_eq!(p(Duration::new(1_700_000_081, 123)), (41, 123));
+    }
 
     #[test]
     fn uuid_v1() {

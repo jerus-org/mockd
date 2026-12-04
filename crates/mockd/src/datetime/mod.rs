@@ -30,7 +30,7 @@
 //!
 
 use crate::misc;
-use chrono::{DateTime, Datelike, Utc};
+use chrono::{DateTime, Utc};
 
 pub(crate) mod data;
 
@@ -115,7 +115,7 @@ pub fn week_day() -> String {
 /// Requires the "datetime" feature.
 ///
 pub fn year() -> String {
-    misc::random::<i32>(1980, Utc::now().year()).to_string()
+    misc::random::<i32>(1980, misc::current_year()).to_string()
 }
 
 /// Generate a random hour.
@@ -363,6 +363,17 @@ pub fn date() -> DateTime<Utc> {
 mod tests {
     use crate::datetime;
     use crate::testify::exec_mes;
+
+    #[test]
+    fn year_is_between_1980_and_current_year() {
+        for _ in 0..200 {
+            let year: i32 = datetime::year().parse().unwrap();
+            assert!(
+                (1980..=crate::misc::current_year()).contains(&year),
+                "{year}"
+            );
+        }
+    }
 
     #[test]
     fn timezone() {
