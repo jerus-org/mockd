@@ -8,14 +8,7 @@
 # More documentation for the advisories section can be found here:
 # https://embarkstudios.github.io/cargo-deny/checks/advisories/cfg.html
 [advisories]
-ignore = [
-    # RUSTSEC-2026-0543: chrono is unmaintained (informational, not a
-    # vulnerability). No patched release exists. The public API of
-    # datetime::date and datetime::date_range still returns chrono types.
-    # Tracked: jerus-org/mockd#821, jerus-org/pcu#1153. Remove when the
-    # datetime feature no longer depends on chrono.
-    { id = "RUSTSEC-2026-0543", reason = "chrono is unmaintained; datetime::date and date_range still return chrono types" },
-]
+ignore = []
 
 # This section is considered when running `cargo deny check licenses`
 # More documentation for the licenses section can be found here:
