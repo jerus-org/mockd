@@ -43,15 +43,8 @@ use crate::misc;
 ///
 /// Requires the "password" feature.
 ///
-pub fn generate(upper: bool, numeric: bool, special: bool, mut num: i8) -> String {
-    if num < 5 {
-        num = 5;
-    }
-    letter(upper, numeric, special, num)
-}
-
-fn letter(upper: bool, numeric: bool, special: bool, num: i8) -> String {
-    let mut pw = String::from("");
+pub fn generate(upper: bool, numeric: bool, special: bool, num: i8) -> String {
+    let num = num.max(5);
 
     let mut opts = vec![1i8];
     if upper {
@@ -69,18 +62,14 @@ fn letter(upper: bool, numeric: bool, special: bool, num: i8) -> String {
     let numeric_str = b"0123456789";
     let special_str = b"!@#$%&*+-=?";
 
-    match opts[misc::random_data_index(opts.as_slice())] {
-        1 => pw.push(misc::random_char_from_string(lower_str)),
-        2 => pw.push(misc::random_char_from_string(upper_str)),
-        3 => pw.push(misc::random_char_from_string(numeric_str)),
-        4 => pw.push(misc::random_char_from_string(special_str)),
-        _ => pw.push(misc::random_char_from_string(lower_str)),
-    }
-
-    match num {
-        0 => pw,
-        _ => format!("{}{}", pw, letter(upper, numeric, special, num - 1)),
-    }
+    (0..num)
+        .map(|_| match opts[misc::random_data_index(opts.as_slice())] {
+            2 => misc::random_char_from_string(upper_str),
+            3 => misc::random_char_from_string(numeric_str),
+            4 => misc::random_char_from_string(special_str),
+            _ => misc::random_char_from_string(lower_str),
+        })
+        .collect()
 }
 
 #[cfg(test)]
@@ -93,5 +82,46 @@ mod tests {
         exec_mes("password::generate", || {
             password::generate(true, true, true, 26)
         });
+    }
+
+    #[test]
+    fn length_equals_requested() {
+        for flags in 0..8u8 {
+            let (u, n, s) = (flags & 1 != 0, flags & 2 != 0, flags & 4 != 0);
+            for num in [5i8, 6, 10, 26, 127] {
+                for _ in 0..20 {
+                    assert_eq!(password::generate(u, n, s, num).len(), num as usize);
+                }
+            }
+        }
+    }
+
+    #[test]
+    fn characters_stay_within_enabled_classes() {
+        for flags in 0..8u8 {
+            let (u, n, s) = (flags & 1 != 0, flags & 2 != 0, flags & 4 != 0);
+            let mut allowed = String::from("abcdefghijklmnopqrstuvwxyz");
+            if u {
+                allowed.push_str("ABCDEFGHIJKLMNOPQRSTUVWXYZ");
+            }
+            if n {
+                allowed.push_str("0123456789");
+            }
+            if s {
+                allowed.push_str("!@#$%&*+-=?");
+            }
+            let mut seen = String::new();
+            for _ in 0..400 {
+                seen.push_str(&password::generate(u, n, s, 20));
+            }
+            assert!(seen.chars().all(|c| allowed.contains(c)), "flags {flags}");
+        }
+    }
+
+    #[test]
+    fn below_minimum_gives_five() {
+        for num in [i8::MIN, -1, 0, 1, 4, 5] {
+            assert_eq!(password::generate(true, true, true, num).len(), 5);
+        }
     }
 }
