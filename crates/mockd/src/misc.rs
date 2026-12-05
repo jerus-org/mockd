@@ -17,7 +17,7 @@ pub(crate) fn random_data_index<T>(d: &[T]) -> usize {
     rand_range(0, d.len() as i64) as usize
 }
 
-/// Return a random value within a range
+/// Return a random value from `min` up to, but not including, `max`
 ///
 pub(crate) fn random<T: Randomable>(min: T, max: T) -> T {
     rand_range::<T>(min, max)
@@ -34,7 +34,7 @@ pub(crate) fn replace_with_numbers(s: String) -> String {
         .split("")
         .map(|s| {
             if s == HASHTAG {
-                let i = random::<i64>(0, 9);
+                let i = random::<i64>(0, 10);
                 return i.to_string();
             }
             s.to_string()
@@ -57,7 +57,7 @@ pub(crate) fn replace_with_letter_hex(s: String) -> String {
         .split("")
         .map(|s| {
             if s == QUESTIONMARK {
-                let i = random::<usize>(0, 5);
+                let i = random::<usize>(0, letters.len());
                 return letters[i].to_string();
             }
             s.to_string()
@@ -83,7 +83,7 @@ pub(crate) fn replace_with_letter(s: String) -> String {
         .split("")
         .map(|s| {
             if s == QUESTIONMARK {
-                let i = random::<usize>(0, letters.len() - 1);
+                let i = random::<usize>(0, letters.len());
                 return letters[i].to_string();
             }
             s.to_string()
@@ -96,8 +96,7 @@ pub(crate) fn replace_with_letter(s: String) -> String {
 /// Return a random character from within the provided string
 ///
 pub(crate) fn random_char_from_string(s: &[u8]) -> char {
-    let end_boundary = s.len() - 1;
-    let n = rand_range(0, end_boundary as i64);
+    let n = rand_range(0, s.len() as i64);
     s[n as usize] as char
 }
 
@@ -116,6 +115,60 @@ pub(crate) fn current_year() -> i32 {
 #[cfg(test)]
 mod tests {
     use crate::misc;
+
+    use std::collections::BTreeSet;
+
+    fn chars(s: String) -> BTreeSet<char> {
+        s.chars().collect()
+    }
+
+    fn range(from: char, to: char) -> BTreeSet<char> {
+        (from..=to).collect()
+    }
+
+    #[test]
+    fn replace_with_numbers_generates_every_digit() {
+        assert_eq!(
+            chars(misc::replace_with_numbers("#".repeat(3000))),
+            range('0', '9')
+        );
+    }
+
+    #[test]
+    fn replace_with_letter_hex_generates_every_hex_letter() {
+        assert_eq!(
+            chars(misc::replace_with_letter_hex("?".repeat(3000))),
+            range('a', 'f')
+        );
+    }
+
+    #[test]
+    fn replace_with_letter_generates_every_letter() {
+        assert_eq!(
+            chars(misc::replace_with_letter("?".repeat(5000))),
+            range('a', 'z')
+        );
+    }
+
+    #[test]
+    fn random_char_from_string_can_return_every_character() {
+        let got: BTreeSet<char> = (0..500)
+            .map(|_| misc::random_char_from_string(b"abc"))
+            .collect();
+        assert_eq!(got, range('a', 'c'));
+    }
+
+    #[test]
+    fn random_char_from_string_accepts_a_single_character() {
+        assert_eq!(misc::random_char_from_string(b"x"), 'x');
+    }
+
+    #[test]
+    fn replace_helpers_leave_other_characters_alone() {
+        assert_eq!(misc::replace_with_numbers("ab-".to_string()), "ab-");
+        assert_eq!(misc::replace_with_letter_hex("12-".to_string()), "12-");
+        assert_eq!(misc::replace_with_letter("12-".to_string()), "12-");
+    }
 
     #[cfg(feature = "clock")]
     fn ts(secs: i64) -> jiff::Timestamp {
