@@ -44,7 +44,7 @@ mod tests {
         let mut count_1 = 0;
         let mut count_other = 0;
 
-        let mut i = 5;
+        let mut i = 200;
         while i > 0 {
             let num = misc::random(0, 2);
             match num {
@@ -68,7 +68,7 @@ mod tests {
     fn bool_generation_is_random() {
         let mut true_count = 0;
         let mut false_count = 0;
-        let mut i = 5;
+        let mut i = 200;
 
         while i > 0 {
             if super::bool() {
