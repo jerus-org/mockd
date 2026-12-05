@@ -1,5 +1,5 @@
 //!
-//! Provides 5 functions to return mock payment data.
+//! Provides 6 functions to return mock payment data.
 //!
 //! # Examples
 //!
@@ -9,6 +9,7 @@
 //!     let data = payment::credit_card(); // payment::CreditCard
 //!     let data = payment::credit_card_type(); // credit_card_type: Discover
 //!     let data = payment::credit_card_number(); // credit_card_number: 341545247171534
+//!     let data = payment::credit_card_number_for(payment::CardIssuer::Visa); // a Visa number
 //!     let data = payment::credit_card_exp(); // credit_card_exp: 04/21
 //!     let data = payment::credit_card_cvv(); // credit_card_cvv: 537
 //! ```
@@ -59,11 +60,72 @@ pub struct CreditCard {
 /// Requires the "payment" feature.
 ///
 pub fn credit_card() -> CreditCard {
+    let issuer = CardIssuer::random();
     CreditCard {
-        type_of: credit_card_type(),
-        number: credit_card_number(),
+        type_of: issuer.to_string(),
+        number: credit_card_number_for(issuer),
         exp: credit_card_exp(),
         cvv: credit_card_cvv(),
+    }
+}
+
+/// A credit card issuer.
+///
+/// # Example
+///
+/// ```rust
+/// use mockd::payment::CardIssuer;
+///
+/// assert_eq!(CardIssuer::AmericanExpress.to_string(), "American Express");
+/// ```
+///
+/// # Feature
+///
+/// Requires the "payment" feature.
+///
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+#[non_exhaustive]
+pub enum CardIssuer {
+    /// Visa: 16 digits starting with 4.
+    Visa,
+    /// MasterCard: 16 digits starting with 222100 or 272099.
+    MasterCard,
+    /// American Express: 15 digits starting with 34 or 37.
+    AmericanExpress,
+    /// Discover: 16 digits starting with 65.
+    Discover,
+}
+
+impl CardIssuer {
+    const ALL: [CardIssuer; 4] = [
+        CardIssuer::Visa,
+        CardIssuer::MasterCard,
+        CardIssuer::AmericanExpress,
+        CardIssuer::Discover,
+    ];
+
+    fn templates(self) -> &'static [&'static str] {
+        match self {
+            CardIssuer::Visa => data::VISA,
+            CardIssuer::MasterCard => data::MASTERCARD,
+            CardIssuer::AmericanExpress => data::AMERICAN_EXPRESS,
+            CardIssuer::Discover => data::DISCOVER,
+        }
+    }
+
+    fn random() -> CardIssuer {
+        misc::random_data(&Self::ALL)
+    }
+}
+
+impl std::fmt::Display for CardIssuer {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.write_str(match self {
+            CardIssuer::Visa => "Visa",
+            CardIssuer::MasterCard => "MasterCard",
+            CardIssuer::AmericanExpress => "American Express",
+            CardIssuer::Discover => "Discover",
+        })
     }
 }
 
@@ -82,13 +144,17 @@ pub fn credit_card() -> CreditCard {
 /// Requires the "payment" feature.
 ///
 pub fn credit_card_type() -> String {
-    misc::random_data(data::CARD_TYPE).to_string()
+    CardIssuer::random().to_string()
 }
 
 /// Generate a random credit card number.
 ///
 /// The final digit is the Luhn check digit, so the number passes a Luhn
 /// check. It is still a made-up number and does not belong to a real account.
+///
+/// The issuer is chosen at random and is independent of any other call. Use
+/// [`credit_card`] for a number that matches its card type, or
+/// [`credit_card_number_for`] to choose the issuer.
 ///
 /// # Example
 ///
@@ -103,8 +169,36 @@ pub fn credit_card_type() -> String {
 /// Requires the "payment" feature.
 ///
 pub fn credit_card_number() -> String {
+    credit_card_number_for(CardIssuer::random())
+}
+
+/// Generate a random credit card number for the given issuer.
+///
+/// The number has the issuer's prefix and length, and the final digit is the
+/// Luhn check digit. It is still a made-up number and does not belong to a
+/// real account.
+///
+/// # Example
+///
+/// ```rust
+/// use mockd::payment::{credit_card_number_for, CardIssuer};
+///
+/// let card_number = credit_card_number_for(CardIssuer::AmericanExpress);
+///
+/// assert_eq!(card_number.len(), 15);
+/// ```
+///
+/// # Feature
+///
+/// Requires the "payment" feature.
+///
+pub fn credit_card_number_for(issuer: CardIssuer) -> String {
+    number_from_template(misc::random_data(issuer.templates()))
+}
+
+/// Fill a template and set its last digit to the Luhn check digit.
+fn number_from_template(template: &str) -> String {
     // Every template ends in a `#` that is replaced by the check digit.
-    let template = misc::random_data(data::NUMBER);
     let payload = misc::replace_with_numbers(template[..template.len() - 1].to_string());
     let check = luhn_check_digit(&payload);
     format!("{payload}{check}")
@@ -237,9 +331,48 @@ mod tests {
     }
 
     #[test]
-    fn every_number_template_ends_in_the_check_digit_placeholder() {
-        for t in super::data::NUMBER {
-            assert!(t.ends_with('#'), "{t}");
+    fn every_template_is_digits_and_hashes_ending_in_the_check_digit_placeholder() {
+        for issuer in payment::CardIssuer::ALL {
+            for t in issuer.templates() {
+                assert!(t.ends_with('#'), "{issuer}: {t}");
+                assert!(
+                    t.chars().all(|c| c == '#' || c.is_ascii_digit()),
+                    "{issuer}: {t}"
+                );
+            }
+        }
+    }
+
+    #[test]
+    fn credit_card_number_for_matches_the_issuer_and_passes_luhn() {
+        for issuer in payment::CardIssuer::ALL {
+            for _ in 0..200 {
+                let n = payment::credit_card_number_for(issuer);
+                assert!(matches_issuer(&issuer.to_string(), &n), "{issuer} {n}");
+                assert!(passes_luhn(&n), "{issuer} {n}");
+            }
+        }
+    }
+
+    #[test]
+    fn issuer_names() {
+        assert_eq!(payment::CardIssuer::Visa.to_string(), "Visa");
+        assert_eq!(payment::CardIssuer::MasterCard.to_string(), "MasterCard");
+        assert_eq!(
+            payment::CardIssuer::AmericanExpress.to_string(),
+            "American Express"
+        );
+        assert_eq!(payment::CardIssuer::Discover.to_string(), "Discover");
+    }
+
+    #[test]
+    fn credit_card_type_is_a_known_issuer() {
+        for _ in 0..200 {
+            let t = payment::credit_card_type();
+            assert!(
+                payment::CardIssuer::ALL.iter().any(|i| i.to_string() == t),
+                "{t}"
+            );
         }
     }
 
@@ -263,6 +396,31 @@ mod tests {
                 _ => false,
             };
             assert!(ok, "{n}");
+        }
+    }
+
+    /// Whether `number` has the length and prefix of the named issuer.
+    fn matches_issuer(name: &str, number: &str) -> bool {
+        let (len, prefixes): (usize, &[&str]) = match name {
+            "Visa" => (16, &["4"]),
+            "MasterCard" => (16, &["222100", "272099"]),
+            "American Express" => (15, &["34", "37"]),
+            "Discover" => (16, &["65"]),
+            other => panic!("unknown issuer {other}"),
+        };
+        number.len() == len && prefixes.iter().any(|p| number.starts_with(p))
+    }
+
+    #[test]
+    fn credit_card_number_matches_its_type() {
+        for _ in 0..500 {
+            let card = payment::credit_card();
+            assert!(
+                matches_issuer(&card.type_of, &card.number),
+                "{} {}",
+                card.type_of,
+                card.number
+            );
         }
     }
 
