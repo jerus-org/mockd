@@ -87,6 +87,9 @@ pub fn credit_card_type() -> String {
 
 /// Generate a random credit card number.
 ///
+/// The final digit is the Luhn check digit, so the number passes a Luhn
+/// check. It is still a made-up number and does not belong to a real account.
+///
 /// # Example
 ///
 /// ```rust
@@ -100,26 +103,37 @@ pub fn credit_card_type() -> String {
 /// Requires the "payment" feature.
 ///
 pub fn credit_card_number() -> String {
-    misc::replace_with_numbers(misc::random_data(data::NUMBER).to_string())
+    // Every template ends in a `#` that is replaced by the check digit.
+    let template = misc::random_data(data::NUMBER);
+    let payload = misc::replace_with_numbers(template[..template.len() - 1].to_string());
+    let check = luhn_check_digit(&payload);
+    format!("{payload}{check}")
 }
 
-/// Pick a random credit card type from the type dictionary.
+/// The digit that makes `payload` followed by that digit pass a Luhn check.
 ///
-/// # Example
-///
-/// ```rust
-/// let card_type = mockd::payment::credit_card_type();
-///
-/// println!("Credit card type: {}", card_type);
-/// ```
-///
-/// # Feature
-///
-/// Requires the "payment" feature.
-///
-fn credit_card_luhn_number() -> String {
-    // @TODO
-    String::from("")
+/// `payload` must hold only ASCII digits.
+fn luhn_check_digit(payload: &str) -> u32 {
+    let sum: u32 = payload
+        .chars()
+        .rev()
+        .enumerate()
+        .map(|(i, c)| {
+            let d = c.to_digit(10).expect("payload must be digits");
+            // The check digit takes position 0, so the payload's last digit is doubled.
+            if i % 2 == 0 {
+                let doubled = d * 2;
+                if doubled > 9 {
+                    doubled - 9
+                } else {
+                    doubled
+                }
+            } else {
+                d
+            }
+        })
+        .sum();
+    (10 - sum % 10) % 10
 }
 
 // Generate a random credit card expiry date.
@@ -187,6 +201,68 @@ mod tests {
             // Allow for a century or New Year rollover between the reads.
             let ok = (before + 1..=after + 10).contains(&yy);
             assert!(ok, "{exp} (current {before}..{after})");
+        }
+    }
+
+    /// Independent oracle: walk the digits from the right, doubling every
+    /// second one, and require the digit sum to be a multiple of ten.
+    fn passes_luhn(number: &str) -> bool {
+        let mut sum = 0;
+        for (i, c) in number.chars().rev().enumerate() {
+            let mut d = c.to_digit(10).expect("digits only");
+            if i % 2 == 1 {
+                d *= 2;
+                if d > 9 {
+                    d -= 9;
+                }
+            }
+            sum += d;
+        }
+        sum % 10 == 0
+    }
+
+    #[test]
+    fn passes_luhn_accepts_and_rejects_known_numbers() {
+        assert!(passes_luhn("4111111111111111"));
+        assert!(passes_luhn("378282246310005"));
+        assert!(!passes_luhn("4111111111111112"));
+    }
+
+    #[test]
+    fn luhn_check_digit_matches_known_numbers() {
+        assert_eq!(super::luhn_check_digit("7992739871"), 3);
+        assert_eq!(super::luhn_check_digit("411111111111111"), 1);
+        assert_eq!(super::luhn_check_digit("37828224631000"), 5);
+        assert_eq!(super::luhn_check_digit("0"), 0);
+    }
+
+    #[test]
+    fn every_number_template_ends_in_the_check_digit_placeholder() {
+        for t in super::data::NUMBER {
+            assert!(t.ends_with('#'), "{t}");
+        }
+    }
+
+    #[test]
+    fn credit_card_number_passes_the_luhn_check() {
+        for _ in 0..500 {
+            let n = payment::credit_card_number();
+            assert!(passes_luhn(&n), "{n}");
+        }
+    }
+
+    #[test]
+    fn credit_card_number_keeps_the_issuer_length_and_prefix() {
+        for _ in 0..500 {
+            let n = payment::credit_card_number();
+            let ok = match n.len() {
+                15 => n.starts_with("34") || n.starts_with("37"),
+                16 => ["4", "222100", "272099", "65"]
+                    .iter()
+                    .any(|p| n.starts_with(p)),
+                _ => false,
+            };
+            assert!(ok, "{n}");
         }
     }
 
