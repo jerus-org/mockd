@@ -65,7 +65,7 @@ pub fn credit_card() -> CreditCard {
         type_of: issuer.to_string(),
         number: credit_card_number_for(issuer),
         exp: credit_card_exp(),
-        cvv: credit_card_cvv(),
+        cvv: misc::replace_with_numbers("#".repeat(issuer.spec().security_code_len)),
     }
 }
 
@@ -88,28 +88,56 @@ pub fn credit_card() -> CreditCard {
 pub enum CardIssuer {
     /// Visa: 16 digits starting with 4.
     Visa,
-    /// MasterCard: 16 digits starting with 222100 or 272099.
+    /// MasterCard: 16 digits starting with 51 to 55 or 2221 to 2720.
     MasterCard,
-    /// American Express: 15 digits starting with 34 or 37.
+    /// American Express: 15 digits starting with 34 or 37. Its security code
+    /// has 4 digits.
     AmericanExpress,
-    /// Discover: 16 digits starting with 65.
+    /// Discover: 16 digits starting with 6011, 644 to 649 or 65.
     Discover,
+    /// UnionPay (China): 16 or 19 digits starting with 62. Not every real
+    /// UnionPay card passes a Luhn check, but the generated numbers do.
+    UnionPay,
+    /// JCB (Japan): 16 or 19 digits starting with 3528 to 3589.
+    Jcb,
+    /// Diners Club International: 14 digits starting with 300 to 305, 36, 38
+    /// or 39.
+    DinersClub,
+    /// Maestro (Europe): 16 digits starting with 5018, 5020, 5038, 6304,
+    /// 6759 or 6761 to 6763.
+    Maestro,
+    /// RuPay (India): 16 digits starting with 508 or 82.
+    RuPay,
+    /// Mir (Russia): 16 digits starting with 2200 to 2204.
+    Mir,
 }
 
 impl CardIssuer {
-    const ALL: [CardIssuer; 4] = [
+    const ALL: [CardIssuer; 10] = [
         CardIssuer::Visa,
         CardIssuer::MasterCard,
         CardIssuer::AmericanExpress,
         CardIssuer::Discover,
+        CardIssuer::UnionPay,
+        CardIssuer::Jcb,
+        CardIssuer::DinersClub,
+        CardIssuer::Maestro,
+        CardIssuer::RuPay,
+        CardIssuer::Mir,
     ];
 
-    fn templates(self) -> &'static [&'static str] {
+    fn spec(self) -> &'static data::IssuerSpec {
         match self {
-            CardIssuer::Visa => data::VISA,
-            CardIssuer::MasterCard => data::MASTERCARD,
-            CardIssuer::AmericanExpress => data::AMERICAN_EXPRESS,
-            CardIssuer::Discover => data::DISCOVER,
+            CardIssuer::Visa => &data::VISA,
+            CardIssuer::MasterCard => &data::MASTERCARD,
+            CardIssuer::AmericanExpress => &data::AMERICAN_EXPRESS,
+            CardIssuer::Discover => &data::DISCOVER,
+            CardIssuer::UnionPay => &data::UNIONPAY,
+            CardIssuer::Jcb => &data::JCB,
+            CardIssuer::DinersClub => &data::DINERS_CLUB,
+            CardIssuer::Maestro => &data::MAESTRO,
+            CardIssuer::RuPay => &data::RUPAY,
+            CardIssuer::Mir => &data::MIR,
         }
     }
 
@@ -125,6 +153,12 @@ impl std::fmt::Display for CardIssuer {
             CardIssuer::MasterCard => "MasterCard",
             CardIssuer::AmericanExpress => "American Express",
             CardIssuer::Discover => "Discover",
+            CardIssuer::UnionPay => "UnionPay",
+            CardIssuer::Jcb => "JCB",
+            CardIssuer::DinersClub => "Diners Club",
+            CardIssuer::Maestro => "Maestro",
+            CardIssuer::RuPay => "RuPay",
+            CardIssuer::Mir => "Mir",
         })
     }
 }
@@ -174,9 +208,10 @@ pub fn credit_card_number() -> String {
 
 /// Generate a random credit card number for the given issuer.
 ///
-/// The number has the issuer's prefix and length, and the final digit is the
-/// Luhn check digit. It is still a made-up number and does not belong to a
-/// real account.
+/// The number has one of the issuer's prefixes and lengths, and the final
+/// digit is the Luhn check digit. It is still a made-up number and does not
+/// belong to a real account. Prefixes that other supported issuers also use
+/// are left out, so each number identifies one issuer.
 ///
 /// # Example
 ///
@@ -193,13 +228,13 @@ pub fn credit_card_number() -> String {
 /// Requires the "payment" feature.
 ///
 pub fn credit_card_number_for(issuer: CardIssuer) -> String {
-    number_from_template(misc::random_data(issuer.templates()))
-}
-
-/// Fill a template and set its last digit to the Luhn check digit.
-fn number_from_template(template: &str) -> String {
-    // Every template ends in a `#` that is replaced by the check digit.
-    let payload = misc::replace_with_numbers(template[..template.len() - 1].to_string());
+    let spec = issuer.spec();
+    let range = &spec.ranges[misc::random_data_index(spec.ranges)];
+    let prefix = misc::random(i64::from(range.lo), i64::from(range.hi) + 1);
+    let len = spec.lengths[misc::random_data_index(spec.lengths)];
+    let width = range.digits as usize;
+    let filler = "#".repeat(len - width - 1);
+    let payload = format!("{prefix:0width$}{}", misc::replace_with_numbers(filler));
     let check = luhn_check_digit(&payload);
     format!("{payload}{check}")
 }
@@ -262,7 +297,10 @@ pub fn credit_card_exp() -> String {
     }
 }
 
-/// Generate a random credit card cvv.
+/// Generate a random three-digit credit card cvv.
+///
+/// It does not depend on any card issuer. American Express codes have four
+/// digits, so use [`credit_card`] for a code whose length matches its card.
 ///
 /// # Example
 ///
@@ -330,90 +368,117 @@ mod tests {
         assert_eq!(super::luhn_check_digit("0"), 0);
     }
 
-    #[test]
-    fn every_template_is_digits_and_hashes_ending_in_the_check_digit_placeholder() {
-        for issuer in payment::CardIssuer::ALL {
-            for t in issuer.templates() {
-                assert!(t.ends_with('#'), "{issuer}: {t}");
-                assert!(
-                    t.chars().all(|c| c == '#' || c.is_ascii_digit()),
-                    "{issuer}: {t}"
-                );
+    const NAMES: [&str; 10] = [
+        "Visa",
+        "MasterCard",
+        "American Express",
+        "Discover",
+        "UnionPay",
+        "JCB",
+        "Diners Club",
+        "Maestro",
+        "RuPay",
+        "Mir",
+    ];
+
+    /// Independent oracle: whether `number` has the length and a prefix that
+    /// the named issuer allows. The rules are written out here, not read from
+    /// the generator's data.
+    fn matches_issuer(name: &str, number: &str) -> bool {
+        let prefix = |n: usize| -> u32 { number[..n].parse().unwrap() };
+        let len = number.len();
+        match name {
+            "Visa" => len == 16 && prefix(1) == 4,
+            "MasterCard" => {
+                len == 16 && ((51..=55).contains(&prefix(2)) || (2221..=2720).contains(&prefix(4)))
             }
+            "American Express" => len == 15 && [34, 37].contains(&prefix(2)),
+            "Discover" => {
+                len == 16
+                    && (prefix(4) == 6011 || (644..=649).contains(&prefix(3)) || prefix(2) == 65)
+            }
+            "UnionPay" => (len == 16 || len == 19) && prefix(2) == 62,
+            "JCB" => (len == 16 || len == 19) && (3528..=3589).contains(&prefix(4)),
+            "Diners Club" => {
+                len == 14 && ((300..=305).contains(&prefix(3)) || [36, 38, 39].contains(&prefix(2)))
+            }
+            "Maestro" => {
+                len == 16
+                    && ([5018, 5020, 5038, 6304, 6759].contains(&prefix(4))
+                        || (6761..=6763).contains(&prefix(4)))
+            }
+            "RuPay" => len == 16 && (prefix(3) == 508 || prefix(2) == 82),
+            "Mir" => len == 16 && (2200..=2204).contains(&prefix(4)),
+            other => panic!("unknown issuer {other}"),
         }
     }
 
     #[test]
-    fn credit_card_number_for_matches_the_issuer_and_passes_luhn() {
+    fn issuer_names() {
+        let names: Vec<String> = payment::CardIssuer::ALL
+            .iter()
+            .map(|i| i.to_string())
+            .collect();
+        assert_eq!(names, NAMES);
+    }
+
+    #[test]
+    fn every_issuer_spec_is_well_formed() {
         for issuer in payment::CardIssuer::ALL {
-            for _ in 0..200 {
+            let spec = issuer.spec();
+            assert!(!spec.ranges.is_empty(), "{issuer}");
+            assert!(!spec.lengths.is_empty(), "{issuer}");
+            for len in spec.lengths {
+                assert!((12..=19).contains(len), "{issuer} length {len}");
+            }
+            let shortest = *spec.lengths.iter().min().unwrap();
+            for r in spec.ranges {
+                assert!(r.lo <= r.hi, "{issuer} {}..{}", r.lo, r.hi);
+                assert!(r.hi < 10u32.pow(r.digits), "{issuer} {}", r.hi);
+                assert!(r.lo >= 10u32.pow(r.digits - 1), "{issuer} {}", r.lo);
+                assert!(r.digits as usize + 1 < shortest, "{issuer}");
+            }
+            assert!((3..=4).contains(&spec.security_code_len), "{issuer}");
+        }
+    }
+
+    #[test]
+    fn credit_card_number_for_matches_only_its_own_issuer_and_passes_luhn() {
+        for issuer in payment::CardIssuer::ALL {
+            for _ in 0..300 {
                 let n = payment::credit_card_number_for(issuer);
                 assert!(matches_issuer(&issuer.to_string(), &n), "{issuer} {n}");
+                for other in NAMES.iter().filter(|o| **o != issuer.to_string()) {
+                    assert!(
+                        !matches_issuer(other, &n),
+                        "{issuer} number {n} matches {other}"
+                    );
+                }
                 assert!(passes_luhn(&n), "{issuer} {n}");
             }
         }
     }
 
     #[test]
-    fn issuer_names() {
-        assert_eq!(payment::CardIssuer::Visa.to_string(), "Visa");
-        assert_eq!(payment::CardIssuer::MasterCard.to_string(), "MasterCard");
-        assert_eq!(
-            payment::CardIssuer::AmericanExpress.to_string(),
-            "American Express"
-        );
-        assert_eq!(payment::CardIssuer::Discover.to_string(), "Discover");
+    fn credit_card_number_matches_some_issuer_and_passes_luhn() {
+        for _ in 0..500 {
+            let n = payment::credit_card_number();
+            assert!(NAMES.iter().any(|name| matches_issuer(name, &n)), "{n}");
+            assert!(passes_luhn(&n), "{n}");
+        }
     }
 
     #[test]
     fn credit_card_type_is_a_known_issuer() {
         for _ in 0..200 {
             let t = payment::credit_card_type();
-            assert!(
-                payment::CardIssuer::ALL.iter().any(|i| i.to_string() == t),
-                "{t}"
-            );
+            assert!(NAMES.contains(&t.as_str()), "{t}");
         }
-    }
-
-    #[test]
-    fn credit_card_number_passes_the_luhn_check() {
-        for _ in 0..500 {
-            let n = payment::credit_card_number();
-            assert!(passes_luhn(&n), "{n}");
-        }
-    }
-
-    #[test]
-    fn credit_card_number_keeps_the_issuer_length_and_prefix() {
-        for _ in 0..500 {
-            let n = payment::credit_card_number();
-            let ok = match n.len() {
-                15 => n.starts_with("34") || n.starts_with("37"),
-                16 => ["4", "222100", "272099", "65"]
-                    .iter()
-                    .any(|p| n.starts_with(p)),
-                _ => false,
-            };
-            assert!(ok, "{n}");
-        }
-    }
-
-    /// Whether `number` has the length and prefix of the named issuer.
-    fn matches_issuer(name: &str, number: &str) -> bool {
-        let (len, prefixes): (usize, &[&str]) = match name {
-            "Visa" => (16, &["4"]),
-            "MasterCard" => (16, &["222100", "272099"]),
-            "American Express" => (15, &["34", "37"]),
-            "Discover" => (16, &["65"]),
-            other => panic!("unknown issuer {other}"),
-        };
-        number.len() == len && prefixes.iter().any(|p| number.starts_with(p))
     }
 
     #[test]
     fn credit_card_number_matches_its_type() {
-        for _ in 0..500 {
+        for _ in 0..1000 {
             let card = payment::credit_card();
             assert!(
                 matches_issuer(&card.type_of, &card.number),
@@ -421,6 +486,20 @@ mod tests {
                 card.type_of,
                 card.number
             );
+        }
+    }
+
+    #[test]
+    fn credit_card_security_code_length_follows_the_issuer() {
+        for _ in 0..1000 {
+            let card = payment::credit_card();
+            let want = if card.type_of == "American Express" {
+                4
+            } else {
+                3
+            };
+            assert_eq!(card.cvv.len(), want, "{}", card.type_of);
+            assert!(card.cvv.chars().all(|c| c.is_ascii_digit()), "{}", card.cvv);
         }
     }
 
