@@ -353,23 +353,24 @@ pub fn date_range(min: String, max: String) -> Timestamp {
     sample_between(min.parse().unwrap(), max.parse().unwrap())
 }
 
-/// A random instant from `min` up to ten seconds before `max`.
+/// A random instant from `min` up to ten seconds before `max`, or `min` when
+/// `max` is not more than ten seconds after it.
 fn sample_between(min: Timestamp, max: Timestamp) -> Timestamp {
     let (lo, hi) = range_bounds(min, max);
-    Timestamp::from_nanosecond(i128::from(misc::random(lo, hi))).unwrap()
+    let span = u128::try_from(hi - lo).unwrap_or(0);
+    // `random` rejects an empty range.
+    let offset = if span == 0 {
+        0
+    } else {
+        i128::try_from(misc::random(0u128, span)).unwrap()
+    };
+    Timestamp::from_nanosecond(lo + offset).unwrap()
 }
 
-/// Inclusive nanosecond bounds sampled by `date_range`; the upper bound stops
-/// ten seconds short of `max`.
-fn range_bounds(min: Timestamp, max: Timestamp) -> (i64, i64) {
-    let min_nano = clamped_nanos(min, i64::MIN);
-    let max_nano = clamped_nanos(max, i64::MAX);
-    (min_nano, max_nano - 10_000_000_000)
-}
-
-/// Nanoseconds since the epoch, or `fallback` when outside the `i64` range.
-fn clamped_nanos(ts: Timestamp, fallback: i64) -> i64 {
-    i64::try_from(ts.as_nanosecond()).unwrap_or(fallback)
+/// Nanosecond bounds sampled by `date_range`; the upper bound stops ten
+/// seconds short of `max`.
+fn range_bounds(min: Timestamp, max: Timestamp) -> (i128, i128) {
+    (min.as_nanosecond(), max.as_nanosecond() - 10_000_000_000)
 }
 
 /// Generate a random date.
@@ -437,7 +438,7 @@ mod tests {
         ts.as_second()
     }
 
-    fn bounds(min: &str, max: &str) -> (i64, i64) {
+    fn bounds(min: &str, max: &str) -> (i128, i128) {
         super::range_bounds(min.parse().unwrap(), max.parse().unwrap())
     }
 
@@ -451,16 +452,18 @@ mod tests {
     #[test]
     fn range_bounds_stop_ten_seconds_short_of_max() {
         let (lo, hi) = bounds("2005-04-23T19:30:12Z", "2019-10-12T19:30:12Z");
-        assert_eq!(lo, MIN * 1_000_000_000);
-        assert_eq!(hi, (MAX - MARGIN) * 1_000_000_000);
+        assert_eq!(lo, i128::from(MIN) * 1_000_000_000);
+        assert_eq!(hi, i128::from(MAX - MARGIN) * 1_000_000_000);
     }
 
     #[test]
-    fn range_bounds_clamp_outside_the_i64_nanosecond_range() {
+    fn range_bounds_are_not_limited_to_the_i64_nanosecond_range() {
         // Year 1500 and year 3000 do not fit in i64 nanoseconds.
         let (lo, hi) = bounds("1500-01-01T00:00:00Z", "3000-01-01T00:00:00Z");
-        assert_eq!(lo, i64::MIN);
-        assert_eq!(hi, i64::MAX - 10_000_000_000);
+        let year_1500: i128 = -14_831_769_600; // 1500-01-01T00:00:00Z
+        let year_3000: i128 = 32_503_680_000; // 3000-01-01T00:00:00Z
+        assert_eq!(lo, year_1500 * 1_000_000_000);
+        assert_eq!(hi, year_3000 * 1_000_000_000 - 10_000_000_000);
     }
 
     #[test]
@@ -472,6 +475,55 @@ mod tests {
         );
         let frac = bounds("2005-04-23T19:30:12.5Z", "2019-10-12T19:30:12Z");
         assert_eq!(frac.0, z.0 + 500_000_000);
+    }
+
+    fn assert_in_range(min: &str, max: &str) {
+        let lo: datetime::Timestamp = min.parse().unwrap();
+        let hi: datetime::Timestamp = max.parse().unwrap();
+        for _ in 0..200 {
+            let d = datetime::date_range(min.to_string(), max.to_string());
+            assert!(d >= lo && d < hi, "{d} not in {min}..{max}");
+        }
+    }
+
+    #[test]
+    fn date_range_both_bounds_before_1677() {
+        assert_in_range("1000-01-01T00:00:00Z", "1200-01-01T00:00:00Z");
+    }
+
+    #[test]
+    fn date_range_both_bounds_after_2262() {
+        assert_in_range("2500-01-01T00:00:00Z", "2600-01-01T00:00:00Z");
+    }
+
+    #[test]
+    fn date_range_only_min_before_1677() {
+        assert_in_range("1500-01-01T00:00:00Z", "2000-01-01T00:00:00Z");
+    }
+
+    #[test]
+    fn date_range_only_max_after_2262() {
+        assert_in_range("2000-01-01T00:00:00Z", "3000-01-01T00:00:00Z");
+    }
+
+    #[test]
+    fn date_range_spanning_more_than_i64_nanoseconds() {
+        assert_in_range("1600-01-01T00:00:00Z", "2400-01-01T00:00:00Z");
+    }
+
+    #[test]
+    fn date_range_returns_min_when_max_is_not_after_min_plus_margin() {
+        let min = "2005-04-23T19:30:12Z";
+        let expected: datetime::Timestamp = min.parse().unwrap();
+        for max in [
+            "2005-04-23T19:30:12Z", // equal
+            "2005-04-23T19:30:15Z", // inside the ten-second margin
+            "2005-04-23T19:30:22Z", // exactly the margin
+            "2000-01-01T00:00:00Z", // reversed
+        ] {
+            let d = datetime::date_range(min.to_string(), max.to_string());
+            assert_eq!(d, expected, "max {max}");
+        }
     }
 
     #[test]
