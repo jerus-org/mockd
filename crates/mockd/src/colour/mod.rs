@@ -62,11 +62,10 @@ pub fn hex() -> String {
         misc::HASHTAG,
     ];
 
-    #[allow(clippy::needless_range_loop)]
-    for x in 0..5 {
-        match misc::random::<i8>(0, 1) {
-            0 => rand[x] = misc::HASHTAG,
-            1 => rand[x] = misc::QUESTIONMARK,
+    for slot in rand.iter_mut() {
+        match misc::random_inclusive::<i8>(0, 1) {
+            0 => *slot = misc::HASHTAG,
+            1 => *slot = misc::QUESTIONMARK,
             _ => println!("impossible"),
         }
     }
@@ -113,9 +112,9 @@ pub fn safe() -> String {
 ///
 pub fn rgb() -> [i16; 3] {
     [
-        misc::random::<i16>(0, 255),
-        misc::random::<i16>(0, 255),
-        misc::random::<i16>(0, 255),
+        misc::random_inclusive::<i16>(0, 255),
+        misc::random_inclusive::<i16>(0, 255),
+        misc::random_inclusive::<i16>(0, 255),
     ]
 }
 
@@ -142,5 +141,44 @@ mod tests {
     #[test]
     fn rgb() {
         exec_mes("colour::rgb", || format!("{:?}", colour::rgb()));
+    }
+
+    #[test]
+    fn hex_colours_can_contain_letters_and_stay_well_formed() {
+        let mut with_letters = 0;
+        for _ in 0..500 {
+            let h = colour::hex();
+            assert_eq!(h.len(), 7, "{h}");
+            assert!(h.starts_with('#'), "{h}");
+            assert!(h[1..].chars().all(|c| c.is_ascii_hexdigit()), "{h}");
+            if h[1..].chars().any(|c| c.is_ascii_alphabetic()) {
+                with_letters += 1;
+            }
+        }
+        assert!(with_letters > 100, "only {with_letters} of 500 had letters");
+    }
+
+    #[test]
+    fn every_hex_digit_position_can_be_a_letter() {
+        let mut seen = [false; 6];
+        for _ in 0..2000 {
+            let h = colour::hex();
+            for (i, c) in h[1..].chars().enumerate() {
+                if c.is_ascii_alphabetic() {
+                    seen[i] = true;
+                }
+            }
+        }
+        assert_eq!(seen, [true; 6]);
+    }
+
+    #[test]
+    fn rgb_covers_zero_to_two_hundred_fifty_five() {
+        let mut seen = std::collections::BTreeSet::new();
+        for _ in 0..30000 {
+            seen.extend(colour::rgb());
+        }
+        let want: std::collections::BTreeSet<i16> = (0..=255).collect();
+        assert_eq!(seen, want);
     }
 }

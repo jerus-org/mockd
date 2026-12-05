@@ -87,7 +87,7 @@ pub(crate) mod data;
 /// Requires the "datetime" feature.
 ///
 pub fn month() -> String {
-    misc::random::<i8>(1, 12).to_string()
+    misc::random_inclusive::<i8>(1, 12).to_string()
 }
 
 /// Generate a random day.
@@ -108,7 +108,7 @@ pub fn month() -> String {
 /// Requires the "datetime" feature.
 ///
 pub fn day() -> String {
-    misc::random::<i8>(1, 28).to_string()
+    misc::random_inclusive::<i8>(1, 28).to_string()
 }
 
 /// Generate a random week day.
@@ -129,7 +129,7 @@ pub fn day() -> String {
 /// Requires the "datetime" feature.
 ///
 pub fn week_day() -> String {
-    misc::random::<i8>(0, 6).to_string()
+    misc::random_inclusive::<i8>(0, 6).to_string()
 }
 
 /// Generate a random year.
@@ -150,7 +150,7 @@ pub fn week_day() -> String {
 /// Requires the "datetime" feature.
 ///
 pub fn year() -> String {
-    misc::random::<i32>(1980, misc::current_year()).to_string()
+    misc::random_inclusive::<i32>(1980, misc::current_year()).to_string()
 }
 
 /// Generate a random hour.
@@ -171,7 +171,7 @@ pub fn year() -> String {
 /// Requires the "datetime" feature.
 ///
 pub fn hour() -> String {
-    misc::random::<i8>(0, 23).to_string()
+    misc::random_inclusive::<i8>(0, 23).to_string()
 }
 
 /// Generate a random minute.
@@ -192,7 +192,7 @@ pub fn hour() -> String {
 /// Requires the "datetime" feature.
 ///
 pub fn minute() -> String {
-    misc::random::<i8>(0, 59).to_string()
+    misc::random_inclusive::<i8>(0, 59).to_string()
 }
 
 /// Generate a random second.
@@ -213,7 +213,7 @@ pub fn minute() -> String {
 /// Requires the "datetime" feature.
 ///
 pub fn second() -> String {
-    misc::random::<i8>(0, 59).to_string()
+    misc::random_inclusive::<i8>(0, 59).to_string()
 }
 
 /// Generate a random nanosecond.
@@ -234,7 +234,7 @@ pub fn second() -> String {
 /// Requires the "datetime" feature.
 ///
 pub fn nanosecond() -> String {
-    misc::random::<i64>(0, 999_999_999).to_string()
+    misc::random_inclusive::<i64>(0, 999_999_999).to_string()
 }
 
 /// Generate a random timezone name.
@@ -583,5 +583,55 @@ mod tests {
     #[should_panic(expected = "failed to parse")]
     fn date_range_rejects_invalid_input() {
         let _ = datetime::date_range("not a date".to_string(), "2019-10-12T19:30:12Z".to_string());
+    }
+
+    fn values(n: usize, f: fn() -> String) -> std::collections::BTreeSet<i64> {
+        (0..n).map(|_| f().parse().unwrap()).collect()
+    }
+
+    fn all(from: i64, to: i64) -> std::collections::BTreeSet<i64> {
+        (from..=to).collect()
+    }
+
+    #[test]
+    fn month_covers_one_to_twelve() {
+        assert_eq!(values(3000, datetime::month), all(1, 12));
+    }
+
+    #[test]
+    fn day_covers_one_to_twenty_eight() {
+        assert_eq!(values(5000, datetime::day), all(1, 28));
+    }
+
+    #[test]
+    fn week_day_covers_zero_to_six() {
+        assert_eq!(values(3000, datetime::week_day), all(0, 6));
+    }
+
+    #[test]
+    fn hour_covers_zero_to_twenty_three() {
+        assert_eq!(values(5000, datetime::hour), all(0, 23));
+    }
+
+    #[test]
+    fn minute_and_second_cover_zero_to_fifty_nine() {
+        assert_eq!(values(8000, datetime::minute), all(0, 59));
+        assert_eq!(values(8000, datetime::second), all(0, 59));
+    }
+
+    #[test]
+    fn year_covers_1980_to_the_current_year() {
+        let upper = i64::from(crate::misc::current_year());
+        let got = values(8000, datetime::year);
+        assert_eq!(got.first(), Some(&1980));
+        assert_eq!(got.last(), Some(&upper));
+    }
+
+    #[test]
+    fn nanosecond_is_below_one_second() {
+        for _ in 0..500 {
+            let n: i64 = datetime::nanosecond().parse().unwrap();
+            assert!((0..1_000_000_000).contains(&n), "{n}");
+        }
     }
 }

@@ -97,7 +97,10 @@ pub fn info() -> Info {
 /// Requires the "person" feature.
 ///
 pub fn ssn() -> String {
-    format!("{}", misc::random(100000000, 999999999))
+    format!(
+        "{}",
+        misc::random_inclusive::<i32>(100_000_000, 999_999_999)
+    )
 }
 
 /// Generate a random gender.
@@ -115,7 +118,7 @@ pub fn ssn() -> String {
 /// Requires the "person" feature.
 ///
 pub fn gender() -> String {
-    match misc::random(1, 2) {
+    match misc::random_inclusive::<i64>(1, 2) {
         1 => "male".to_string(),
         _ => "female".to_string(),
     }
@@ -134,5 +137,22 @@ mod tests {
     #[test]
     fn gender() {
         exec_mes("person::gender", person::gender);
+    }
+
+    #[test]
+    fn gender_is_male_or_female_and_both_occur() {
+        let seen: std::collections::BTreeSet<String> = (0..500).map(|_| person::gender()).collect();
+        let want: std::collections::BTreeSet<String> =
+            ["female", "male"].iter().map(|s| s.to_string()).collect();
+        assert_eq!(seen, want);
+    }
+
+    #[test]
+    fn ssn_is_nine_digits() {
+        for _ in 0..500 {
+            let s = person::ssn();
+            assert_eq!(s.len(), 9, "{s}");
+            assert!(s.chars().all(|c| c.is_ascii_digit()), "{s}");
+        }
     }
 }
