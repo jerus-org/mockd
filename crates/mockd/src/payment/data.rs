@@ -1,18 +1,9 @@
-#[allow(dead_code)]
-pub static CARD_TYPE: &[&str] = &["Visa", "MasterCard", "American Express", "Discover"];
+// Number templates per issuer. Each `#` becomes a random digit, except the
+// last, which is replaced by the Luhn check digit.
+pub static VISA: &[&str] = &["4###############", "4###############"];
 
-#[allow(dead_code)]
-pub static NUMBER: &[&str] = &[
-    // Visa
-    "4###############",
-    "4###############",
-    // Mastercard
-    "222100##########",
-    "272099##########",
-    // American Express
-    "34#############",
-    "37#############",
-    // Discover
-    "65##############",
-    "65##############",
-];
+pub static MASTERCARD: &[&str] = &["222100##########", "272099##########"];
+
+pub static AMERICAN_EXPRESS: &[&str] = &["34#############", "37#############"];
+
+pub static DISCOVER: &[&str] = &["65##############", "65##############"];
