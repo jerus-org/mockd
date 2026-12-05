@@ -74,7 +74,7 @@ pub fn firefox() -> String {
         datetime::month(),
         datetime::day()
     );
-    let platform = match misc::random(1, 3) {
+    let platform = match misc::random_inclusive(1, 3) {
         1 => format!(
             "({}; en-US; rv:1.9.{}.20)",
             windows_platform_token(),
@@ -115,12 +115,12 @@ pub fn safari() -> String {
 
     let ver = format!("{}.{}", misc::random(4, 6), misc::random(0, 2));
 
-    let mobile_devices = match misc::random(1, 2) {
+    let mobile_devices = match misc::random_inclusive(1, 2) {
         1 => String::from("iPhone; CPU iPhone OS"),
         _ => String::from("iPad; CPU OS"),
     };
 
-    let platforms = match misc::random(1,3) {
+    let platforms = match misc::random_inclusive(1, 3) {
         1 => format!("(Windows; U; {}) AppleWebKit/{} (KHTML, like Gecko) Version/{} Safari/{}", windows_platform_token(), rand_num, ver, rand_num),
         2 => format!("({} rv:{}.0; en-US) AppleWebKit/{} (KHTML, like Gecko) Version/{} Safari/{}", mac_platform_token(), misc::random(4, 7), rand_num, ver, rand_num),
         _ => format!("({} {}_{}_{} like Mac OS X; en-US) AppleWebKit/{} (KHTML, like Gecko) Version/{}.0.5 Mobile/8B{} Safari/6{}", mobile_devices, misc::random(7, 9 ), misc::random(0, 3), misc::random(1, 3), rand_num, misc::random(3, 5), misc::random(111, 120), rand_num)
@@ -234,7 +234,7 @@ pub fn windows_platform_token() -> String {
 /// Requires the "user-agent" feature.
 ///
 pub fn random_platform() -> String {
-    match misc::random(1, 3) {
+    match misc::random_inclusive(1, 3) {
         1 => linux_platform_token(),
         2 => mac_platform_token(),
         _ => windows_platform_token(),
@@ -292,5 +292,39 @@ mod tests {
         exec_mes("user_agent::random_platform", || {
             user_agent::random_platform()
         });
+    }
+
+    fn count_containing(n: usize, f: fn() -> String, needle: &str) -> usize {
+        (0..n).filter(|_| f().contains(needle)).count()
+    }
+
+    #[test]
+    fn random_platform_covers_linux_mac_and_windows() {
+        for needle in ["X11; Linux", "Macintosh", "Windows"] {
+            assert!(
+                count_containing(600, user_agent::random_platform, needle) > 50,
+                "{needle}"
+            );
+        }
+    }
+
+    #[test]
+    fn firefox_covers_windows_linux_and_mac_platforms() {
+        for needle in ["Windows", "X11; Linux", "Macintosh"] {
+            assert!(
+                count_containing(600, user_agent::firefox, needle) > 50,
+                "{needle}"
+            );
+        }
+    }
+
+    #[test]
+    fn safari_covers_every_platform_and_both_mobile_devices() {
+        for needle in ["Windows", "Macintosh", "iPhone", "iPad"] {
+            assert!(
+                count_containing(900, user_agent::safari, needle) > 30,
+                "{needle}"
+            );
+        }
     }
 }

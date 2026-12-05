@@ -107,10 +107,10 @@ pub fn domain_suffix() -> String {
 pub fn ipv4_address() -> String {
     format!(
         "{}.{}.{}.{}",
-        misc::random::<i16>(2, 254),
-        misc::random::<i16>(2, 254),
-        misc::random::<i16>(2, 254),
-        misc::random::<i16>(2, 254),
+        misc::random_inclusive::<i16>(2, 254),
+        misc::random_inclusive::<i16>(2, 254),
+        misc::random_inclusive::<i16>(2, 254),
+        misc::random_inclusive::<i16>(2, 254),
     )
 }
 
@@ -162,12 +162,12 @@ pub fn mac_address() -> String {
     let num: i16 = 255;
     format!(
         "{:02X}:{:02X}:{:02X}:{:02X}:{:02X}:{:02X}",
-        misc::random(0, num),
-        misc::random(0, num),
-        misc::random(0, num),
-        misc::random(0, num),
-        misc::random(0, num),
-        misc::random(0, num),
+        misc::random_inclusive(0, num),
+        misc::random_inclusive(0, num),
+        misc::random_inclusive(0, num),
+        misc::random_inclusive(0, num),
+        misc::random_inclusive(0, num),
+        misc::random_inclusive(0, num),
     )
 }
 
@@ -247,5 +247,29 @@ mod tests {
     #[test]
     fn username() {
         exec_mes("internet::username", internet::username);
+    }
+
+    #[test]
+    fn mac_address_octets_reach_ff() {
+        let mut seen = std::collections::BTreeSet::new();
+        for _ in 0..5000 {
+            for octet in internet::mac_address().split(':') {
+                seen.insert(u8::from_str_radix(octet, 16).unwrap());
+            }
+        }
+        let want: std::collections::BTreeSet<u8> = (0..=255).collect();
+        assert_eq!(seen, want);
+    }
+
+    #[test]
+    fn ipv4_octets_cover_two_to_two_hundred_fifty_four() {
+        let mut seen = std::collections::BTreeSet::new();
+        for _ in 0..5000 {
+            for octet in internet::ipv4_address().split('.') {
+                seen.insert(octet.parse::<u16>().unwrap());
+            }
+        }
+        let want: std::collections::BTreeSet<u16> = (2..=254).collect();
+        assert_eq!(seen, want);
     }
 }

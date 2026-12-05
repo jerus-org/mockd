@@ -116,7 +116,7 @@ pub fn info() -> Info {
 /// Requires the "address" feature.
 ///
 pub fn street() -> String {
-    match misc::random::<i64>(1, 2) {
+    match misc::random_inclusive::<i64>(1, 2) {
         1 => {
             format!(
                 "{} {} {} {}",
@@ -224,7 +224,7 @@ pub fn street_suffix() -> String {
 /// Requires the "address" feature.
 ///
 pub fn city() -> String {
-    match misc::random::<i64>(1, 3) {
+    match misc::random_inclusive::<i64>(1, 3) {
         1 => format!("{}{}", name::first(), street_suffix()),
         2 => format!("{}{}", name::last(), street_suffix()),
         3 => format!("{} {}", street_prefix(), name::last()),
@@ -498,5 +498,42 @@ mod tests {
         exec_mes("address::longitude_in_range", || {
             format!("{}", address::longitude_in_range(-30.0, 30.0))
         });
+    }
+
+    fn prefix_words() -> Vec<&'static str> {
+        super::data::STREET_PREFIX.to_vec()
+    }
+
+    #[test]
+    fn street_is_generated_with_and_without_a_prefix() {
+        let (mut with, mut without) = (0, 0);
+        for _ in 0..500 {
+            // "<number> <prefix> <name> <suffix>" or "<number> <name> <suffix>"
+            match address::street().split(' ').count() {
+                4 => with += 1,
+                3 => without += 1,
+                n => panic!("unexpected {n} words"),
+            }
+        }
+        assert!(with > 50 && without > 50, "with {with}, without {without}");
+    }
+
+    #[test]
+    fn city_is_generated_with_and_without_a_prefix_word() {
+        let prefixes = prefix_words();
+        let (mut prefixed, mut plain) = (0, 0);
+        for _ in 0..1500 {
+            let c = address::city();
+            let head = c.split(' ').next().unwrap();
+            if c.contains(' ') && prefixes.contains(&head) {
+                prefixed += 1;
+            } else {
+                plain += 1;
+            }
+        }
+        assert!(
+            prefixed > 100 && plain > 400,
+            "prefixed {prefixed}, plain {plain}"
+        );
     }
 }

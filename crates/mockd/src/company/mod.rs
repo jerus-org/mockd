@@ -38,7 +38,7 @@ pub(crate) mod data;
 /// Requires the "company" feature.
 ///
 pub fn company() -> String {
-    match misc::random::<i64>(1, 3) {
+    match misc::random_inclusive::<i64>(1, 3) {
         1 => format!("{}, {} and {}", name::last(), name::last(), name::last()),
         2 => format!("{}-{}", name::last(), name::last()),
         3 => format!("{} {}", name::last(), company_suffix()),
@@ -123,5 +123,27 @@ mod tests {
     #[test]
     fn bs() {
         exec_mes("company::bs", company::bs);
+    }
+
+    #[test]
+    fn company_is_generated_in_all_three_forms() {
+        let (mut with_and, mut hyphenated, mut with_suffix) = (0, 0, 0);
+        for _ in 0..1500 {
+            let c = company::company();
+            if c.contains(" and ") && c.contains(", ") {
+                with_and += 1;
+            } else if super::data::SUFFIX
+                .iter()
+                .any(|s| c.ends_with(&format!(" {s}")))
+            {
+                with_suffix += 1;
+            } else {
+                hyphenated += 1;
+            }
+        }
+        assert!(
+            with_and > 100 && hyphenated > 100 && with_suffix > 100,
+            "and {with_and}, hyphen {hyphenated}, suffix {with_suffix}"
+        );
     }
 }

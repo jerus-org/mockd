@@ -23,6 +23,31 @@ pub(crate) fn random<T: Randomable>(min: T, max: T) -> T {
     rand_range::<T>(min, max)
 }
 
+/// Integer types that [`random_inclusive`] can step past.
+pub(crate) trait Step: Copy {
+    /// The next value; panics if there is none.
+    fn succ(self) -> Self;
+}
+
+macro_rules! impl_step {
+    ($($t:ty),*) => {$(
+        impl Step for $t {
+            fn succ(self) -> Self {
+                self.checked_add(1)
+                    .expect("an inclusive upper bound overflows the type")
+            }
+        }
+    )*};
+}
+
+impl_step!(i8, i16, i32, i64);
+
+/// Return a random value from `min` up to and including `max`
+///
+pub(crate) fn random_inclusive<T: Randomable + Step>(min: T, max: T) -> T {
+    random(min, max.succ())
+}
+
 /// Replace hashtags (octothorps) in a string with random numbers
 ///
 pub(crate) fn replace_with_numbers(s: String) -> String {
@@ -124,6 +149,27 @@ mod tests {
 
     fn range(from: char, to: char) -> BTreeSet<char> {
         (from..=to).collect()
+    }
+
+    #[test]
+    fn random_inclusive_reaches_both_ends_for_every_integer_type() {
+        fn seen<T: simplerand::Randomable + misc::Step + Ord + Copy>(
+            min: T,
+            max: T,
+        ) -> BTreeSet<T> {
+            (0..500).map(|_| misc::random_inclusive(min, max)).collect()
+        }
+        assert_eq!(seen::<i8>(3, 7), (3..=7).collect());
+        assert_eq!(seen::<i16>(3, 7), (3..=7).collect());
+        assert_eq!(seen::<i32>(3, 7), (3..=7).collect());
+        assert_eq!(seen::<i64>(3, 7), (3..=7).collect());
+        assert_eq!(seen::<i64>(5, 5), BTreeSet::from([5]));
+    }
+
+    #[test]
+    #[should_panic(expected = "overflows")]
+    fn random_inclusive_rejects_a_maximum_it_cannot_step_past() {
+        let _ = misc::random_inclusive(0i8, i8::MAX);
     }
 
     #[test]
