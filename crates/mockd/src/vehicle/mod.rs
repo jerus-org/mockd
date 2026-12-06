@@ -68,8 +68,17 @@ pub fn info() -> Info {
         transmission_gear: transmission_gear(),
         brand: car_maker(),
         model: car_model(),
-        year: misc::random::<i32>(0, misc::current_year()),
+        year: model_year(misc::current_year()),
     }
+}
+
+/// The earliest model year generated.
+const FIRST_MODEL_YEAR: i32 = 1980;
+
+/// Pick a model year from 1980 up to and including `current_year`; a
+/// `current_year` before 1980 gives 1980.
+fn model_year(current_year: i32) -> i32 {
+    misc::random_inclusive::<i32>(FIRST_MODEL_YEAR, current_year.max(FIRST_MODEL_YEAR))
 }
 
 /// Pick a random vehicle type from the type dictionary.
@@ -167,11 +176,31 @@ mod tests {
     use crate::testify::exec_mes;
     use crate::vehicle;
 
+    use std::collections::BTreeSet;
+
     #[test]
-    fn info_year_is_within_bounds() {
+    fn model_year_covers_both_ends_and_nothing_else() {
+        let years: BTreeSet<i32> = (0..2_000).map(|_| vehicle::model_year(2000)).collect();
+        assert_eq!(years, (1980..=2000).collect());
+    }
+
+    #[test]
+    fn model_year_is_1980_when_the_clock_is_1980() {
+        assert_eq!(vehicle::model_year(1980), 1980);
+    }
+
+    #[test]
+    fn info_year_is_between_1980_and_the_current_year() {
+        // Independent oracle: the current year from the system clock,
+        // allowing one year of slack on the upper bound at the calendar rollover.
+        let secs = std::time::SystemTime::now()
+            .duration_since(std::time::UNIX_EPOCH)
+            .unwrap()
+            .as_secs();
+        let oracle = 1970 + (secs / 31_556_952) as i32;
         for _ in 0..200 {
             let year = vehicle::info().year;
-            assert!((0..=crate::misc::current_year()).contains(&year), "{year}");
+            assert!((1980..=oracle + 1).contains(&year), "{year}");
         }
     }
 
