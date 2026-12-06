@@ -28,7 +28,7 @@
 //!
 //! ```toml
 //! [dependencies]
-//! mockd = "0.5.4"
+//! mockd = "0.6.0"
 //! ```
 //!
 //! ```no_compile
