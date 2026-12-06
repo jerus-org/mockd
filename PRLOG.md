@@ -32,6 +32,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - datetime: sample date_range beyond 1677-2262(pr [#831])
 - password: return the requested length(pr [#843])
 - random: reach the top of inclusive ranges(pr [#841])
+- misc: replace simplerand with fastrand(pr [#844])
 
 ## [0.5.4] - 2026-11-01
 
@@ -1059,6 +1060,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 [#839]: https://github.com/jerus-org/mockd/pull/839
 [#843]: https://github.com/jerus-org/mockd/pull/843
 [#841]: https://github.com/jerus-org/mockd/pull/841
+[#844]: https://github.com/jerus-org/mockd/pull/844
 [Unreleased]: https://github.com/jerus-org/mockd/compare/v0.5.4...HEAD
 [0.5.4]: https://github.com/jerus-org/mockd/compare/v0.5.3...v0.5.4
 [0.5.3]: https://github.com/jerus-org/mockd/compare/v0.5.2...v0.5.3
