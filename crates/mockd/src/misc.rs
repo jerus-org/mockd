@@ -1,4 +1,3 @@
-use simplerand::{rand_range, Randomable};
 use std::clone::Clone;
 
 pub(crate) const HASHTAG: &str = "#";
@@ -7,20 +6,50 @@ pub(crate) const QUESTIONMARK: &str = "?";
 /// Return a random value from within an array of data.
 ///
 pub(crate) fn random_data<T: Clone>(d: &[T]) -> T {
-    let n = rand_range(0, d.len() as i64);
-    d[n as usize].clone()
+    d[random_data_index(d)].clone()
 }
 
 /// Return a valid random index to the data within an array
 ///
 pub(crate) fn random_data_index<T>(d: &[T]) -> usize {
-    rand_range(0, d.len() as i64) as usize
+    fastrand::usize(0..d.len())
 }
+
+/// Types that [`random`] can draw.
+pub(crate) trait Randomable: Copy {
+    /// A value from `min` up to `max`. Integer ranges exclude `max` and panic
+    /// when empty; float ranges accept any bounds and are never empty.
+    fn between(min: Self, max: Self) -> Self;
+}
+
+macro_rules! impl_randomable_int {
+    ($($t:ident),*) => {$(
+        impl Randomable for $t {
+            fn between(min: Self, max: Self) -> Self {
+                fastrand::$t(min..max)
+            }
+        }
+    )*};
+}
+
+impl_randomable_int!(i8, i16, i32, i64, u128, usize);
+
+macro_rules! impl_randomable_float {
+    ($($t:ident),*) => {$(
+        impl Randomable for $t {
+            fn between(min: Self, max: Self) -> Self {
+                min + fastrand::$t() * (max - min)
+            }
+        }
+    )*};
+}
+
+impl_randomable_float!(f32, f64);
 
 /// Return a random value from `min` up to, but not including, `max`
 ///
 pub(crate) fn random<T: Randomable>(min: T, max: T) -> T {
-    rand_range::<T>(min, max)
+    T::between(min, max)
 }
 
 /// Integer types that [`random_inclusive`] can step past.
@@ -121,8 +150,7 @@ pub(crate) fn replace_with_letter(s: String) -> String {
 /// Return a random character from within the provided string
 ///
 pub(crate) fn random_char_from_string(s: &[u8]) -> char {
-    let n = rand_range(0, s.len() as i64);
-    s[n as usize] as char
+    s[random_data_index(s)] as char
 }
 
 /// Calendar year (UTC) of a timestamp.
@@ -153,10 +181,7 @@ mod tests {
 
     #[test]
     fn random_inclusive_reaches_both_ends_for_every_integer_type() {
-        fn seen<T: simplerand::Randomable + misc::Step + Ord + Copy>(
-            min: T,
-            max: T,
-        ) -> BTreeSet<T> {
+        fn seen<T: misc::Randomable + misc::Step + Ord + Copy>(min: T, max: T) -> BTreeSet<T> {
             (0..500).map(|_| misc::random_inclusive(min, max)).collect()
         }
         assert_eq!(seen::<i8>(3, 7), (3..=7).collect());
@@ -164,6 +189,32 @@ mod tests {
         assert_eq!(seen::<i32>(3, 7), (3..=7).collect());
         assert_eq!(seen::<i64>(3, 7), (3..=7).collect());
         assert_eq!(seen::<i64>(5, 5), BTreeSet::from([5]));
+    }
+
+    #[test]
+    fn consecutive_draws_are_independent_in_small_ranges() {
+        // Every ordered pair of two consecutive draws from 0..4 turns up.
+        // 20000 pairs over 16 outcomes: a miss is about 1e-540.
+        let mut pairs = BTreeSet::new();
+        let mut prev = misc::random::<i64>(0, 4);
+        for _ in 0..20_000 {
+            let next = misc::random::<i64>(0, 4);
+            pairs.insert((prev, next));
+            prev = next;
+        }
+        assert_eq!(pairs.len(), 16);
+    }
+
+    #[test]
+    fn every_second_draw_covers_a_small_range() {
+        // Taking alternate draws must not pin a position in a cycle.
+        let alternate: BTreeSet<i64> = (0..2_000)
+            .map(|_| {
+                let _ = misc::random::<i64>(0, 4);
+                misc::random::<i64>(0, 4)
+            })
+            .collect();
+        assert_eq!(alternate, (0..4).collect());
     }
 
     #[test]

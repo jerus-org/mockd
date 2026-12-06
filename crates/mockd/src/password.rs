@@ -119,6 +119,32 @@ mod tests {
     }
 
     #[test]
+    fn every_enabled_class_appears() {
+        let classes = [
+            "abcdefghijklmnopqrstuvwxyz",
+            "ABCDEFGHIJKLMNOPQRSTUVWXYZ",
+            "0123456789",
+            "!@#$%&*+-=?",
+        ];
+        for flags in 0..8u8 {
+            let (u, n, s) = (flags & 1 != 0, flags & 2 != 0, flags & 4 != 0);
+            let enabled = [true, u, n, s];
+            let mut seen = String::new();
+            for _ in 0..400 {
+                seen.push_str(&password::generate(u, n, s, 20));
+            }
+            // 8000 draws over at most four classes: a miss is about 1e-1000.
+            for (class, on) in classes.iter().zip(enabled) {
+                assert_eq!(
+                    seen.chars().any(|c| class.contains(c)),
+                    on,
+                    "flags {flags}, class {class}"
+                );
+            }
+        }
+    }
+
+    #[test]
     fn below_minimum_gives_five() {
         for num in [i8::MIN, -1, 0, 1, 4, 5] {
             assert_eq!(password::generate(true, true, true, num).len(), 5);
