@@ -54,6 +54,8 @@ pub fn uuid_v1() -> String {
 /// // Predictable: the same seed gives the same uuids on this thread.
 /// mockd::random::seed(42);
 /// let first = mockd::unique::uuid_v4();
+/// // Seeding again restarts the sequence. It is here only so the example can
+/// // show that the same seed gives the same uuid.
 /// mockd::random::seed(42);
 /// assert_eq!(first, mockd::unique::uuid_v4());
 ///
