@@ -61,7 +61,7 @@ internet = ["misc", "company", "image", "job", "person"]
 job = ["misc", "company", "image"]
 language = ["misc"]
 log-level = ["misc"]
-misc = ["dep:simplerand"]
+misc = ["dep:fastrand"]
 clock = ["dep:jiff"]
 name = ["misc", "company", "image", "job", "person"]
 password = ["misc"]
@@ -78,7 +78,7 @@ words = ["misc", "company", "hipster", "image", "job", "name"]
 libmath = { workspace = true, optional = true }
 jiff = { workspace = true, optional = true }
 uuid = { workspace = true, optional = true }
-simplerand = { workspace = true, optional = true }
+fastrand = { workspace = true, optional = true }
 
 [dev-dependencies]
 rand.workspace = true

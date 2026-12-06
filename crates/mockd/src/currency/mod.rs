@@ -140,4 +140,25 @@ mod tests {
             format!("{}", currency::price(1.0_f64, 123.0_f64))
         });
     }
+
+    #[test]
+    fn price_with_equal_bounds_returns_that_value() {
+        assert_eq!(currency::price(10.0, 10.0), 10.0);
+    }
+
+    #[test]
+    fn price_with_reversed_bounds_stays_between_them() {
+        for _ in 0..200 {
+            let p = currency::price(20.0, 10.0);
+            assert!((10.0..=20.0).contains(&p), "{p}");
+        }
+    }
+
+    #[test]
+    fn price_stays_within_bounds() {
+        for _ in 0..500 {
+            let p = currency::price(10.0, 39.5);
+            assert!((10.0..=39.5).contains(&p), "{p}");
+        }
+    }
 }
