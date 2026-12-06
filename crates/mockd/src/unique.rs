@@ -15,7 +15,8 @@
 //! Requires the "unique" feature.
 //!
 
-use uuid::Uuid;
+use crate::random;
+use uuid::{Builder, Uuid};
 
 /// Generate a v1 uuid.
 ///
@@ -37,12 +38,27 @@ pub fn uuid_v1() -> String {
 
 /// Generate a v4 uuid.
 ///
+/// Normally the uuid comes from the operating system. After
+/// [`crate::random::seed`] has been called on the thread it comes from mockd's
+/// seeded generator instead, so the same seed gives the same uuids; do not use
+/// seeded uuids where they must be unguessable. [`crate::random::unseed`]
+/// restores the operating system source.
+///
 /// # Example
 ///
 /// ```rust
+/// // Normal: a new uuid from the operating system each time.
 /// let uuid = mockd::unique::uuid_v4();
-///
 /// println!("Uuid: {}", uuid);
+///
+/// // Predictable: the same seed gives the same uuids on this thread.
+/// mockd::random::seed(42);
+/// let first = mockd::unique::uuid_v4();
+/// mockd::random::seed(42);
+/// assert_eq!(first, mockd::unique::uuid_v4());
+///
+/// // Back to normal.
+/// mockd::random::unseed();
 /// ```
 ///
 /// # Feature
@@ -50,7 +66,13 @@ pub fn uuid_v1() -> String {
 /// Requires the "unique" feature.
 ///
 pub fn uuid_v4() -> String {
-    Uuid::new_v4().to_string()
+    if random::is_seeded() {
+        Builder::from_random_bytes(fastrand::u128(..).to_le_bytes())
+            .into_uuid()
+            .to_string()
+    } else {
+        Uuid::new_v4().to_string()
+    }
 }
 
 #[cfg(test)]
@@ -93,5 +115,47 @@ mod tests {
     #[test]
     fn uuid_v4() {
         exec_mes("unique::uuid_v4", unique::uuid_v4);
+    }
+
+    #[test]
+    fn uuid_v4_is_a_version_4_uuid() {
+        for _ in 0..100 {
+            let id = uuid::Uuid::parse_str(&unique::uuid_v4()).unwrap();
+            assert_eq!(id.get_version_num(), 4);
+            assert_eq!(id.get_variant(), uuid::Variant::RFC4122);
+        }
+    }
+
+    #[test]
+    fn unseeded_uuid_v4_ignores_the_shared_generator() {
+        // Reseeding the underlying generator directly, without `random::seed`,
+        // must not make uuids repeat: unseeded uuids come from the OS.
+        fastrand::seed(5);
+        let first = unique::uuid_v4();
+        fastrand::seed(5);
+        assert_ne!(first, unique::uuid_v4());
+    }
+
+    #[test]
+    fn seeded_uuid_v4_repeats_and_unseed_restores_the_os_source() {
+        crate::random::seed(5);
+        let first = unique::uuid_v4();
+        crate::random::seed(5);
+        assert_eq!(first, unique::uuid_v4());
+        crate::random::unseed();
+        crate::random::seed(5);
+        let again = unique::uuid_v4();
+        crate::random::unseed();
+        assert_eq!(first, again);
+        let a = unique::uuid_v4();
+        crate::random::unseed();
+        assert_ne!(a, unique::uuid_v4());
+    }
+
+    #[test]
+    fn uuid_v4_is_unique() {
+        let ids: std::collections::BTreeSet<String> =
+            (0..1_000).map(|_| unique::uuid_v4()).collect();
+        assert_eq!(ids.len(), 1_000);
     }
 }

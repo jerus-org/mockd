@@ -59,6 +59,7 @@
 //! * job
 //! * language
 //! * log-level
+//! * misc - the [`random`] module: seeding and picking from your own data
 //! * name
 //! * password
 //! * payment
@@ -69,6 +70,14 @@
 //! * user-agent
 //! * vehicle
 //! * words
+//!
+//! # Repeatable data
+//!
+//! Call [`random::seed`] to make the generators on the current thread repeat
+//! their output, [`random::unseed`] to go back to normal, and
+//! [`random::random_data`] to pick an item from your own list with the same
+//! generator. [`unique::uuid_v4`] draws from the operating system until the
+//! thread is seeded.
 //!
 //! # Upgrading: dates now use jiff
 //!
@@ -124,6 +133,8 @@ pub mod password;
 pub mod payment;
 #[cfg(feature = "person")]
 pub mod person;
+#[cfg(feature = "misc")]
+pub mod random;
 #[cfg(feature = "status-code")]
 pub mod status_code;
 #[cfg(feature = "unique")]
