@@ -12,6 +12,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - BREAKING: return jiff::Timestamp from datetime dates(pr [#825])
 - Luhn-valid card numbers matched to their issuer(pr [#834])
 - support more card issuers, and generate every digit(pr [#839])
+- seed generators, expose random_data(pr [#846])
 
 ### Changed
 
@@ -1063,6 +1064,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 [#841]: https://github.com/jerus-org/mockd/pull/841
 [#844]: https://github.com/jerus-org/mockd/pull/844
 [#845]: https://github.com/jerus-org/mockd/pull/845
+[#846]: https://github.com/jerus-org/mockd/pull/846
 [Unreleased]: https://github.com/jerus-org/mockd/compare/v0.5.4...HEAD
 [0.5.4]: https://github.com/jerus-org/mockd/compare/v0.5.3...v0.5.4
 [0.5.3]: https://github.com/jerus-org/mockd/compare/v0.5.2...v0.5.3
