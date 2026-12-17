@@ -5,6 +5,12 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/)
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [Unreleased]
+
+### Fixed
+
+- deps: lock file maintenance(pr [#849])
+
 ## [0.6.0] - 2026-12-06
 
 ### Added
@@ -1065,6 +1071,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 [#844]: https://github.com/jerus-org/mockd/pull/844
 [#845]: https://github.com/jerus-org/mockd/pull/845
 [#846]: https://github.com/jerus-org/mockd/pull/846
+[#849]: https://github.com/jerus-org/mockd/pull/849
+[Unreleased]: https://github.com/jerus-org/mockd/compare/v0.6.0...HEAD
 [0.6.0]: https://github.com/jerus-org/mockd/compare/v0.5.4...v0.6.0
 [0.5.4]: https://github.com/jerus-org/mockd/compare/v0.5.3...v0.5.4
 [0.5.3]: https://github.com/jerus-org/mockd/compare/v0.5.2...v0.5.3
