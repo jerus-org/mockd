@@ -12,6 +12,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - deps: lock file maintenance(pr [#849])
 - deps: update rust crate jiff to 1.1.1(pr [#847])
 - deps: update rust crate rand to 0.10.5(pr [#848])
+- deps: lock file maintenance(pr [#850])
 
 ## [0.6.0] - 2026-12-06
 
@@ -1076,6 +1077,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 [#849]: https://github.com/jerus-org/mockd/pull/849
 [#847]: https://github.com/jerus-org/mockd/pull/847
 [#848]: https://github.com/jerus-org/mockd/pull/848
+[#850]: https://github.com/jerus-org/mockd/pull/850
 [Unreleased]: https://github.com/jerus-org/mockd/compare/v0.6.0...HEAD
 [0.6.0]: https://github.com/jerus-org/mockd/compare/v0.5.4...v0.6.0
 [0.5.4]: https://github.com/jerus-org/mockd/compare/v0.5.3...v0.5.4
