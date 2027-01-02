@@ -6,7 +6,7 @@ parameters:
     default: "1.85"
 
 orbs:
-  toolkit: jerus-org/circleci-toolkit@8.1.1
+  toolkit: jerus-org/circleci-toolkit@9.0.1
 
 workflows:
   validation:
